@@ -160,6 +160,17 @@ describe('requests to Gemini', () => {
     expect(once.sent).toHaveLength(1);
   });
 
+  it('stops waiting when the time is up, and logs only the model, the result and the time', async () => {
+    const slow = ((_: string, { signal }: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        signal!.addEventListener('abort', () => reject(signal!.reason));
+      })) as unknown as typeof fetch;
+    const lines: string[] = [];
+    const options = { key: 'test-key', questions, labels, limits: { lookAgain: 30 }, log: (line: string) => lines.push(line) };
+    await expect(new RealGemini({ ...options, fetch: slow }).lookAgain(photo)).rejects.toThrow('Gemini: timeout');
+    expect(lines).toEqual([expect.stringMatching(/^Gemini interactions \(gemini-helium\): failed, timeout, 0\.\d s$/)]);
+  });
+
   it('limits the second look to the labels plus not_sure, and reads the steps', async () => {
     const text = JSON.stringify({ machine: 'not_sure', guesses: ['bench'] });
     const { gemini, sent } = client([
@@ -170,6 +181,7 @@ describe('requests to Gemini', () => {
     const body = JSON.parse(sent[0]!.init.body as string);
     expect(body.model).toBe('gemini-helium');
     expect(body.store).toBe(false);
+    expect(body.generation_config).toEqual({ thinking_level: 'minimal' });
     expect(body.response_format.schema.properties.machine.enum).toEqual([...labels, 'not_sure']);
   });
 });

@@ -6,6 +6,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "start": "yarn -s build && node dist/main.js",
+    "speed": "yarn -s build && node dist/speed.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

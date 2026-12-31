@@ -29,7 +29,10 @@ const app = await createApp({
   code,
   labels,
   exercises: readExercises(),
-  geminis: { real: key ? new RealGemini({ key, questions, labels }) : null, fake: new FakeGemini() },
+  geminis: {
+    real: key ? new RealGemini({ key, questions, labels, log: line => console.log(`  ${line}`) }) : null,
+    fake: new FakeGemini(),
+  },
   player,
   threeD,
 });

@@ -50,7 +50,7 @@ export class WorkoutService {
 
 const find = (candidates: Candidate[], id: string) => candidates.find(c => c.exercise.id === id)!;
 
-const forGemini = ({ exercise, machine }: Candidate): PlanCandidate => ({
+export const forGemini = ({ exercise, machine }: Candidate): PlanCandidate => ({
   id: exercise.id,
   name: exercise.name,
   machine: machine ?? 'bodyweight',

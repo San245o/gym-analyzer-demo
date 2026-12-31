@@ -4,6 +4,11 @@ import { GeminiError, type Decision, type Gemini, type SecondLook } from './gemi
 
 const BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const NOT_SURE = 'not_sure';
+/**
+ * The longest a person waits for each answer, in milliseconds, the retry included. Every one has
+ * something to fall back on: a new try, three guesses to pick from, or the simple plan.
+ */
+const LIMITS = { decide: 20_000, lookAgain: 10_000, plan: 15_000 };
 
 interface Options {
   key: string;
@@ -12,13 +17,23 @@ interface Options {
   fetch?: typeof fetch;
   /** Pause before the one retry. */
   pause?: number;
+  /** The model for the second look and the plan. */
+  model?: string;
+  thinking?: 'minimal' | 'low';
+  limits?: Partial<typeof LIMITS>;
+  /** Gets one line for each request: model, result and time. Never a photo, an answer or the key. */
+  log?: (line: string) => void;
 }
 
 export class RealGemini implements Gemini {
-  constructor(private readonly options: Options) {}
+  private readonly limits: typeof LIMITS;
+
+  constructor(private readonly options: Options) {
+    this.limits = { ...LIMITS, ...options.limits };
+  }
 
   async decide(jpeg: Buffer): Promise<Decision> {
-    const body = await this.post('decisions', 20_000, {
+    const body = await this.post('decisions', this.limits.decide, {
       model: 'gemini-decision-2',
       input: [photo(jpeg)],
       questions: this.options.questions,
@@ -50,6 +65,7 @@ export class RealGemini implements Gemini {
         },
         required: ['machine', 'guesses'],
       },
+      this.limits.lookAgain,
     )) as Partial<SecondLook>;
     if (typeof answer?.machine !== 'string') throw new GeminiError('unreadable');
     return { machine: answer.machine, guesses: Array.isArray(answer.guesses) ? answer.guesses : [] };
@@ -68,35 +84,39 @@ export class RealGemini implements Gemini {
       `Person: ${JSON.stringify({ level: answers.level, goal: answers.goal, focus: answers.focus, minutes: answers.minutes })}`,
       `Exercises: ${JSON.stringify(candidates)}`,
     ].join('\n');
-    return this.ask([{ type: 'text', text }], {
-      type: 'object',
-      properties: {
-        exercises: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              id: { type: 'string' },
-              sets: { type: 'integer' },
-              amount: { type: 'integer' },
-              rest_seconds: { type: 'integer' },
-              reason: { type: 'string' },
+    return this.ask(
+      [{ type: 'text', text }],
+      {
+        type: 'object',
+        properties: {
+          exercises: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                id: { type: 'string' },
+                sets: { type: 'integer' },
+                amount: { type: 'integer' },
+                rest_seconds: { type: 'integer' },
+                reason: { type: 'string' },
+              },
+              required: ['id', 'sets', 'amount', 'rest_seconds', 'reason'],
             },
-            required: ['id', 'sets', 'amount', 'rest_seconds', 'reason'],
           },
         },
+        required: ['exercises'],
       },
-      required: ['exercises'],
-    });
+      this.limits.plan,
+    );
   }
 
-  private async ask(input: object[], schema: object): Promise<unknown> {
-    const body = (await this.post('interactions', 45_000, {
-      model: 'gemini-helium',
+  private async ask(input: object[], schema: object, limit: number): Promise<unknown> {
+    const body = (await this.post('interactions', limit, {
+      model: this.options.model ?? 'gemini-helium',
       // Google keeps nothing of this request for later.
       store: false,
       input,
-      generation_config: { thinking_level: 'low' },
+      generation_config: { thinking_level: this.options.thinking ?? 'minimal' },
       response_format: { type: 'text', mime_type: 'application/json', schema },
     })) as { steps?: { type: string; content?: { type: string; text?: string }[] }[] };
     const text = (body.steps ?? [])
@@ -111,9 +131,24 @@ export class RealGemini implements Gemini {
     }
   }
 
-  /** Tries once more after 429 or 5xx. */
-  private async post(path: string, limit: number, body: object): Promise<unknown> {
+  private async post(path: string, limit: number, body: { model: string; [field: string]: unknown }): Promise<unknown> {
+    const start = Date.now();
+    const log = (result: string) =>
+      this.options.log?.(`Gemini ${path} (${body.model}): ${result}, ${((Date.now() - start) / 1000).toFixed(1)} s`);
+    try {
+      const answer = await this.send(path, limit, body);
+      log('ok');
+      return answer;
+    } catch (error) {
+      log(error instanceof GeminiError ? `failed, ${error.status}` : 'failed');
+      throw error;
+    }
+  }
+
+  /** Tries once more after 429 or 5xx. Both tries together stay inside the limit. */
+  private async send(path: string, limit: number, body: object): Promise<unknown> {
     const send = this.options.fetch ?? fetch;
+    const signal = AbortSignal.timeout(limit);
     for (let attempt = 0; ; attempt++) {
       let response: Response;
       try {
@@ -121,7 +156,7 @@ export class RealGemini implements Gemini {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-goog-api-key': this.options.key },
           body: JSON.stringify(body),
-          signal: AbortSignal.timeout(limit),
+          signal,
         });
       } catch (error) {
         throw new GeminiError((error as Error).name === 'TimeoutError' ? 'timeout' : 'network');
@@ -130,7 +165,7 @@ export class RealGemini implements Gemini {
         try {
           return await response.json();
         } catch {
-          throw new GeminiError('unreadable');
+          throw new GeminiError(signal.aborted ? 'timeout' : 'unreadable');
         }
       }
       await response.body?.cancel();
