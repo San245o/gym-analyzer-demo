@@ -168,7 +168,7 @@ describe('requests to Gemini', () => {
     const lines: string[] = [];
     const options = { key: 'test-key', questions, labels, limits: { lookAgain: 30 }, log: (line: string) => lines.push(line) };
     await expect(new RealGemini({ ...options, fetch: slow }).lookAgain(photo)).rejects.toThrow('Gemini: timeout');
-    expect(lines).toEqual([expect.stringMatching(/^Gemini interactions \(gemini-helium\): failed, timeout, 0\.\d s$/)]);
+    expect(lines).toEqual([expect.stringMatching(/^Gemini interactions \(gemini-3.5-flash-lite\): failed, timeout, 0\.\d s$/)]);
   });
 
   it('limits the second look to the labels plus not_sure, and reads the steps', async () => {
@@ -179,7 +179,7 @@ describe('requests to Gemini', () => {
     ]);
     expect(await gemini.lookAgain(photo)).toEqual({ machine: 'not_sure', guesses: ['bench'] });
     const body = JSON.parse(sent[0]!.init.body as string);
-    expect(body.model).toBe('gemini-helium');
+    expect(body.model).toBe('gemini-3.5-flash-lite');
     expect(body.store).toBe(false);
     expect(body.generation_config).toEqual({ thinking_level: 'minimal' });
     expect(body.response_format.schema.properties.machine.enum).toEqual([...labels, 'not_sure']);

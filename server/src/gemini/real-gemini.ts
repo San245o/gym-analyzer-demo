@@ -4,6 +4,8 @@ import { GeminiError, type Decision, type Gemini, type SecondLook } from './gemi
 
 const BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const NOT_SURE = 'not_sure';
+/** For the second look and the plan. gemini-helium needed 17 to 50 seconds for these, this one under 3. */
+const MODEL = 'gemini-3.5-flash-lite';
 /**
  * The longest a person waits for each answer, in milliseconds, the retry included. Every one has
  * something to fall back on: a new try, three guesses to pick from, or the simple plan.
@@ -17,7 +19,7 @@ interface Options {
   fetch?: typeof fetch;
   /** Pause before the one retry. */
   pause?: number;
-  /** The model for the second look and the plan. */
+  /** Another model than MODEL, to compare them. */
   model?: string;
   thinking?: 'minimal' | 'low';
   limits?: Partial<typeof LIMITS>;
@@ -112,7 +114,7 @@ export class RealGemini implements Gemini {
 
   private async ask(input: object[], schema: object, limit: number): Promise<unknown> {
     const body = (await this.post('interactions', limit, {
-      model: this.options.model ?? 'gemini-helium',
+      model: this.options.model ?? MODEL,
       // Google keeps nothing of this request for later.
       store: false,
       input,
