@@ -8,6 +8,9 @@ export const DECIDES_FROM = 0.5;
 /** Below that, the second model may settle it, but only for a machine the first one thought possible too. */
 export const POSSIBLE_FROM = 0.15;
 
+/** With three brands of multi-gym, stations that were there got 0.40 or more, the others 0.32 or less. */
+export const STATION_FROM = 0.4;
+
 export type Detection = ({ status: 'sure'; machine: string } | { status: 'unsure'; guesses: string[] }) & {
   /** What the Decisions API gave its best three, "other" included. For tests with real photos. */
   scores: Record<string, number>;
@@ -22,7 +25,7 @@ export class DetectionService {
   stations(photo: Buffer, gemini: Gemini) {
     return this.limit.run(async () => {
       const scores = await gemini.stations(await cleanPhoto(photo), this.parts);
-      return { stations: this.parts.map(({ id }) => id).filter(id => (scores[id] ?? 0) >= DECIDES_FROM), scores };
+      return { stations: this.parts.map(({ id }) => id).filter(id => (scores[id] ?? 0) >= STATION_FROM), scores };
     });
   }
 

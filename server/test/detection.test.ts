@@ -30,7 +30,7 @@ const stub = (first: Decision | Error, second: SecondLook | Error = new Error('n
       calls.lookAgain++;
       return give(second);
     },
-    stations: () => Promise.resolve({ chest_press: 0.97, lat_pulldown: 0.5, leg_curl: 0.49 }),
+    stations: () => Promise.resolve({ chest_press: 0.97, lat_pulldown: 0.4, leg_curl: 0.39 }),
     plan: () => Promise.reject(new Error('not expected')),
   };
   return { gemini, calls };
@@ -95,7 +95,7 @@ describe('which answer is accepted', () => {
     });
   });
 
-  it('ticks the stations of a multi-gym from 0.50 on', async () => {
+  it('ticks the stations of a multi-gym from 0.40 on', async () => {
     const { gemini } = stub(torn);
     const found = await new DetectionService(labels, readStations()).stations(photo, gemini);
     expect(found.stations).toEqual(['chest_press', 'lat_pulldown']);
