@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { searchMachines, type Machine } from '@core/machines';
+import { searchMachines, useMachineNames, type Machine } from '@core/machines';
 import { useSession } from '@core/store/session';
 import { useSettings } from '@core/store/settings';
 import { detect } from './detect';
@@ -8,6 +8,8 @@ import { allSettled, machineRows, settledMachines, type MachineRow } from './mac
 export function useMachines() {
   const { photos, results, extra, setResult, setExtra, removePhotos } = useSession();
   const demo = useSettings(s => s.demo);
+  // Draws the list again when the server knows more machines.
+  useMachineNames();
   const rows = useMemo(() => machineRows(photos, results, extra), [photos, results, extra]);
   /** The row that is being changed, 'new' for a machine added by hand, or null. */
   const [editing, setEditing] = useState<MachineRow | 'new' | null>(null);
@@ -20,7 +22,7 @@ export function useMachines() {
   const choose = (row: MachineRow, machine: Machine) => {
     for (const photo of row.photos) setResult(photo.id, { state: 'chosen', machine });
     if (!row.photos.length) setExtra(extra.map(m => (m === row.key ? machine : m)));
-    else if (extra.includes(row.key as Machine)) setExtra(extra.filter(m => m !== row.key));
+    else if (extra.includes(row.key)) setExtra(extra.filter(m => m !== row.key));
   };
   const close = () => {
     setEditing(null);

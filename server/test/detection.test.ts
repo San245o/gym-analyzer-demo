@@ -37,9 +37,9 @@ const stub = (first: Decision | Error, second: SecondLook | Error = new Error('n
 const service = () => new DetectionService(labels);
 
 describe('which answer is accepted', () => {
-  it('has 67 machines without "other", all 41 of the first list among them', () => {
+  it('has 68 machines without "other", all 41 of the first list among them', () => {
     const v3 = JSON.parse(readFileSync(join(root, 'data', 'source', 'gym-prompt-v3-short.json'), 'utf8'));
-    expect(labels).toHaveLength(67);
+    expect(labels).toHaveLength(68);
     // Some descriptions were reworded after tests with real photos. The question itself was not.
     expect(questions.machine.instructions).toBe(v3.machine.instructions);
     expect(Object.keys(questions.machine.criteria)).toEqual(expect.arrayContaining(Object.keys(v3.machine.criteria)));

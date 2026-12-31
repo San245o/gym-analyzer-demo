@@ -5,13 +5,17 @@ import { files, libraryFolder } from './paths.mjs';
 import { readRows } from './csv.mjs';
 import { BODY_PARTS, LEVELS } from './rules.mjs';
 
-export function findProblems({ labels, rows, exercises, library }) {
+export function findProblems({ labels, names, rows, exercises, library }) {
   const problems = [];
   const known = new Set(labels.filter(label => label !== 'other'));
   const has = path => existsSync(join(library, 'data', path));
 
   for (const label of new Set([...rows.map(r => r.machine), ...exercises.flatMap(e => e.machines)])) {
     if (!known.has(label)) problems.push(`unknown machine label: ${label}`);
+  }
+  for (const label of new Set([...known, ...Object.keys(names)])) {
+    if (!names[label]) problems.push(`machine without a name: ${label}`);
+    if (!known.has(label)) problems.push(`name without a machine: ${label}`);
   }
   for (const label of known) {
     if (!exercises.some(e => e.machines.includes(label))) {
@@ -62,6 +66,7 @@ if (process.argv[1]?.endsWith('check.mjs')) {
   const exercises = json(files.out);
   const problems = findProblems({
     labels: Object.keys(json(files.labels).machine.criteria),
+    names: json(files.names),
     rows: readRows(files.csv),
     exercises,
     library: libraryFolder(),

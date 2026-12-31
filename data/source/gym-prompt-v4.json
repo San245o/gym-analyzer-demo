@@ -70,6 +70,7 @@
       "pull_up_bar": "High fixed bar or grips to hang from. No knee pad, no weight stack, no cables.",
       "dip_station": "Two parallel bars at hip height. No back pad and no weight stack.",
       "sissy_squat_bench": "Small floor frame with roller pads that hold the feet and calves, for leaning back in a squat.",
+      "multi_gym": "One frame with several stations that share a weight stack: a seat with press arms, a pull-down bar overhead and usually a leg roller at the seat; often also a low cable or a stepper at the side. Choose it whenever two or more such stations are on the same frame, not the name of one station.",
       "other": "No gym equipment, only equipment not listed, or too unclear."
     }
   }

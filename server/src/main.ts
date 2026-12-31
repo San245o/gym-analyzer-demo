@@ -21,13 +21,14 @@ function addresses() {
 const port = Number(process.env.PORT) || 4000;
 const key = process.env.GEMINI_API_KEY?.trim();
 const code = newAccessCode();
-const { questions, labels } = readQuestions();
+const { questions, labels, names } = readQuestions();
 const threeD = threeDFolder();
 const player = existsSync(join(playerFolder, 'index.html')) ? playerFolder : null;
 
 const app = await createApp({
   code,
   labels,
+  names,
   exercises: readExercises(),
   geminis: {
     real: key ? new RealGemini({ key, questions, labels, log: line => console.log(`  ${line}`) }) : null,

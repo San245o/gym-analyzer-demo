@@ -9,6 +9,7 @@ import { bodyParts } from './rules.mjs';
 const json = path => JSON.parse(readFileSync(path, 'utf8'));
 const good = () => ({
   labels: Object.keys(json(files.labels).machine.criteria),
+  names: json(files.names),
   rows: readRows(files.csv),
   exercises: json(files.out),
   library: libraryFolder(),
@@ -20,6 +21,12 @@ test('an unknown machine label fails', () => {
   const data = good();
   data.exercises[0].machines = ['flux_machine'];
   assert.ok(findProblems(data).includes('unknown machine label: flux_machine'));
+});
+
+test('a machine without a name fails', () => {
+  const data = good();
+  delete data.names.treadmill;
+  assert.deepEqual(findProblems(data), ['machine without a name: treadmill']);
 });
 
 test('a missing animation file fails', () => {

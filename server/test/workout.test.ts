@@ -259,6 +259,6 @@ it('gives a sound result for every machine, goal, time and injury', async () => 
       }
     }),
   );
-  expect(cases).toHaveLength(67 * 9 * 4);
+  expect(cases).toHaveLength(68 * 9 * 4);
   expect(problems).toEqual([]);
 });

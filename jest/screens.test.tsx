@@ -95,6 +95,7 @@ beforeEach(() => {
   mockNavigate.mockClear();
   useSession.setState(session, true);
   useSettings.setState({ ...settings, server: 'http://pc:4000', code: 'ABCD2345', demo: false }, true);
+  jest.spyOn(api, 'machines').mockRejectedValue(new ApiError('offline'));
 });
 afterEach(async () => {
   await act(async () => screen.unmount());
