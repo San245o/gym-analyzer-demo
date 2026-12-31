@@ -38,7 +38,11 @@ export class DetectionService {
       if (this.known(second.machine) && (second.machine === choice || share(second.machine) >= POSSIBLE_FROM))
         return { status: 'sure', machine: second.machine, scores };
       // The two do not agree, so this one is tricky and a person has the last word.
-      const guesses = [...new Set([second.machine, ...second.guesses, ...ranked])].filter(label => this.known(label));
+      // What the Decisions API thought possible comes first, as it is the one that decides elsewhere.
+      const possible = ranked.filter(label => share(label) >= POSSIBLE_FROM);
+      const guesses = [...new Set([...possible, second.machine, ...second.guesses, ...ranked])].filter(label =>
+        this.known(label),
+      );
       return { status: 'unsure', guesses: guesses.slice(0, 3), scores };
     });
   }

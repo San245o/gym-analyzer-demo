@@ -75,3 +75,13 @@ For each exercise:
 | medicine-ball-russian-twist | Medicine Ball Russian Twist | medicine_ball | dumbbell-russian-twist | Same movement, holding a ball | beginner |
 | trap-bar-romanian-deadlift | Trap Bar Romanian Deadlift | trap_bar | trap-bar-deadlift | Knees slightly bent, push the hips back | intermediate |
 | decline-bench-twist | Decline Bench Twist | abdominal_bench | decline-sit-up | Lean back halfway, turn left and right | intermediate |
+
+## Batch 0: a machine whose 3D does not look like the real one (3). Build this first.
+
+This needs a **new 3D machine**: a selectorized vertical row, like the Star Trac / Nautilus Inspiration Vertical Row. A seat faces a chest pad on a tall curved post. Two curved arms hinge at the top of the post, above the head, and hang down to grips at chest height on the far side of the pad. A cable runs to a weight stack at the side. No weight plates. The body moves as in `hammer-strength-iso-lateral-row`.
+
+| id | Name | machine_label | Based on | Movement | Level |
+| --- | --- | --- | --- | --- | --- |
+| machine-vertical-row | Machine Vertical Row | vertical_row_machine | hammer-strength-iso-lateral-row | Chest on the pad, both arms pull the grips back | beginner |
+| single-arm-machine-vertical-row | Single-Arm Machine Vertical Row | vertical_row_machine | hammer-strength-single-arm-iso-lateral-row | One arm pulls, the other hand holds its grip still | intermediate |
+| wide-grip-machine-vertical-row | Wide-Grip Machine Vertical Row | vertical_row_machine | hammer-strength-iso-lateral-row | Palms down on the wide grips, elbows out | beginner |

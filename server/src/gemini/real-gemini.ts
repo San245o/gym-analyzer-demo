@@ -58,6 +58,7 @@ export class RealGemini implements Gemini {
             'Which gym machine or piece of equipment is the main subject of this photo? ' +
             'Judge by the parts and how they move, not by the pose of a person. ' +
             `Answer ${NOT_SURE} when the photo does not clearly show one of the listed machines. ` +
+            'First say in "parts", in at most 30 words, where the pads are, where the grips are and which way they move. ' +
             'Always list the three most likely machines in "guesses", best first.\n\nThe machines:\n' +
             this.options.labels.map(name => `${name}: ${this.options.questions.machine.criteria[name]}`).join('\n'),
         },
@@ -65,10 +66,11 @@ export class RealGemini implements Gemini {
       {
         type: 'object',
         properties: {
+          parts: { type: 'string' },
           machine: { type: 'string', enum: [...this.options.labels, NOT_SURE] },
           guesses: { type: 'array', items: label, maxItems: 3 },
         },
-        required: ['machine', 'guesses'],
+        required: ['parts', 'machine', 'guesses'],
       },
       this.limits.lookAgain,
     )) as Partial<SecondLook>;

@@ -20,15 +20,15 @@ beforeEach(() => {
   setMachineNames(shipped);
 });
 
-test('the app ships with the same 68 machines as the prompt', () => {
+test('the app ships with the same 69 machines as the prompt', () => {
   const prompt = JSON.parse(readFileSync('data/source/gym-prompt-v4.json', 'utf8'));
   const labels = Object.keys(prompt.machine.criteria).filter(l => l !== 'other');
   expect(Object.keys(shipped).sort()).toEqual(labels.sort());
-  expect(new Set(labels.map(machineName)).size).toBe(68);
+  expect(new Set(labels.map(machineName)).size).toBe(69);
 });
 
 test('search finds machines by any word', () => {
-  expect(searchMachines('')).toHaveLength(68);
+  expect(searchMachines('')).toHaveLength(69);
   expect(searchMachines('leg curl')).toEqual(
     expect.arrayContaining(['leg_curl_machine', 'seated_leg_curl_machine', 'lying_down_leg_curl_machine']),
   );
