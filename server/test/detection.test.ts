@@ -4,7 +4,7 @@ import sharp from 'sharp';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DetectionService } from '../src/detection/detection.service.js';
 import { BadPhoto, cleanPhoto } from '../src/detection/photo.js';
-import { readQuestions } from '../src/exercises.js';
+import { readQuestions, readStations } from '../src/exercises.js';
 import { GeminiError, type Decision, type Gemini, type SecondLook } from '../src/gemini/gemini.js';
 import { RealGemini } from '../src/gemini/real-gemini.js';
 import { root } from '../src/paths.js';
@@ -30,6 +30,7 @@ const stub = (first: Decision | Error, second: SecondLook | Error = new Error('n
       calls.lookAgain++;
       return give(second);
     },
+    stations: () => Promise.resolve({ chest_press: 0.97, lat_pulldown: 0.5, leg_curl: 0.49 }),
     plan: () => Promise.reject(new Error('not expected')),
   };
   return { gemini, calls };
@@ -92,6 +93,12 @@ describe('which answer is accepted', () => {
       status: 'unsure',
       guesses: ['barbell', 'bench', 'dumbbell'],
     });
+  });
+
+  it('ticks the stations of a multi-gym from 0.50 on', async () => {
+    const { gemini } = stub(torn);
+    const found = await new DetectionService(labels, readStations()).stations(photo, gemini);
+    expect(found.stations).toEqual(['chest_press', 'lat_pulldown']);
   });
 
   it('never returns a machine that is not in the list', async () => {
@@ -174,6 +181,18 @@ describe('requests to Gemini', () => {
       input: [{ type: 'image', data: 'eA==', mime_type: 'image/jpeg' }],
       questions,
     });
+  });
+
+  it('asks one yes or no question for each station, with the photo only once', async () => {
+    const stations = readStations().slice(0, 2);
+    const answers = { chest_press: { type: 'noul', noul: 0.97 }, chest_fly: { type: 'noul', noul: 0.1 } };
+    const { gemini, sent } = client([200, { answers }], [200, { answers: {} }]);
+    expect(await gemini.stations(photo, stations)).toEqual({ chest_press: 0.97, chest_fly: 0.1 });
+    const body = JSON.parse(sent[0]!.init.body as string);
+    expect(body.input).toHaveLength(1);
+    expect(Object.keys(body.questions)).toEqual(['chest_press', 'chest_fly']);
+    expect(body.questions.chest_press).toMatchObject({ type: 'noul', criteria: { true_description: stations[0]!.seen } });
+    await expect(gemini.stations(photo, stations)).rejects.toThrow('unreadable');
   });
 
   it.each([429, 500, 503])('tries once more after %i', async status => {

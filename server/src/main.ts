@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from './app.js';
-import { readExercises, readQuestions } from './exercises.js';
+import { readExercises, readQuestions, readStations } from './exercises.js';
 import { FakeGemini } from './gemini/fake-gemini.js';
 import { RealGemini } from './gemini/real-gemini.js';
 import { newAccessCode } from './http/access.guard.js';
@@ -30,6 +30,7 @@ const app = await createApp({
   labels,
   names,
   exercises: readExercises(),
+  stations: readStations(),
   geminis: {
     real: key ? new RealGemini({ key, questions, labels, log: line => console.log(`  ${line}`) }) : null,
     fake: new FakeGemini(),

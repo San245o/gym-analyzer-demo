@@ -16,7 +16,7 @@ if (!key) {
   process.exit(1);
 }
 const limit = 50_000;
-const limits = { decide: limit, lookAgain: limit, plan: limit };
+const limits = { decide: limit, stations: limit, lookAgain: limit, plan: limit };
 const { questions, labels } = readQuestions();
 const answers: Answers = { level: 'beginner', goal: 'build_muscle', focus: [], minutes: 30, injuries: [] };
 const candidates = findCandidates(readExercises(), ['treadmill', 'elliptical', 'dumbbell', 'torso_rotation_machine'], answers);

@@ -5,7 +5,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
-import { readExercises, readQuestions } from '../src/exercises.js';
+import { readExercises, readQuestions, readStations } from '../src/exercises.js';
 import { FakeGemini } from '../src/gemini/fake-gemini.js';
 import { GeminiError, type Gemini } from '../src/gemini/gemini.js';
 import { newAccessCode } from '../src/http/access.guard.js';
@@ -13,6 +13,7 @@ import { newAccessCode } from '../src/http/access.guard.js';
 const code = newAccessCode();
 const broken: Gemini = {
   decide: () => Promise.reject(new GeminiError(503)),
+  stations: () => Promise.reject(new GeminiError(503)),
   lookAgain: () => Promise.reject(new GeminiError(503)),
   plan: () => Promise.reject(new GeminiError(503)),
 };
@@ -34,6 +35,7 @@ beforeAll(async () => {
     labels: readQuestions().labels,
     names: readQuestions().names,
     exercises: readExercises(),
+    stations: readStations(),
     player: null,
     threeD: folder,
   };
@@ -69,18 +71,26 @@ it('tells the app every machine and its name', async () => {
   expect(status).toBe(200);
   expect(Object.keys(body.machines).sort()).toEqual([...readQuestions().labels].sort());
   expect(body.machines.multi_gym).toBe('Multi-Gym');
+  expect(body.stations[0]).toEqual({ id: 'chest_press', name: 'Chest press', usual: true });
 });
 
 describe('access code', () => {
-  it.each(['/api/status', '/api/machines', '/api/detect', '/api/workout', '/api/first-guess'])('is needed for %s', async path => {
-    const body = ['/api/status', '/api/machines'].includes(path) ? undefined : path === '/api/detect' ? upload(photo) : order;
-    for (const wrong of ['', 'WRONG123']) {
-      expect(await send(withKey, path, body, { 'x-access-code': wrong, ...demo })).toEqual({
-        status: 401,
-        body: { error: 'wrong_code' },
-      });
-    }
-  });
+  it.each(['/api/status', '/api/machines', '/api/detect', '/api/stations', '/api/workout', '/api/first-guess'])(
+    'is needed for %s',
+    async path => {
+      const body = ['/api/status', '/api/machines'].includes(path)
+        ? undefined
+        : path === '/api/detect' || path === '/api/stations'
+        ? upload(photo)
+        : order;
+      for (const wrong of ['', 'WRONG123']) {
+        expect(await send(withKey, path, body, { 'x-access-code': wrong, ...demo })).toEqual({
+          status: 401,
+          body: { error: 'wrong_code' },
+        });
+      }
+    },
+  );
 
   it('is new each time and easy to type', () => {
     expect(newAccessCode()).toMatch(/^[A-HJKMNP-Z2-9]{8}$/);
@@ -99,6 +109,16 @@ describe('demo mode', () => {
     expect(await send(withoutKey, '/api/detect', upload(photo))).toEqual({ status: 409, body: { error: 'no_key' } });
     expect(await send(withoutKey, '/api/workout', order)).toEqual({ status: 409, body: { error: 'no_key' } });
   });
+});
+
+it('finds the stations of a multi-gym, and makes a workout for only those', async () => {
+  const found = await send(withoutKey, '/api/stations', upload(photo), demo);
+  expect(found.body.stations).toEqual(['chest_press', 'lat_pulldown', 'leg_extension']);
+  const gym = { ...order, machines: ['multi_gym'], stations: ['leg_extension'] };
+  const { body } = await send(withoutKey, '/api/workout', gym, demo);
+  const onIt = body.exercises.filter((e: { machine: string }) => e.machine === 'multi_gym');
+  expect(onIt.map((e: { id: string }) => e.id)).toEqual(['machine-leg-extension']);
+  expect((await send(withoutKey, '/api/workout', { ...gym, stations: ['sauna'] }, demo)).status).toBe(400);
 });
 
 describe('when something goes wrong', () => {

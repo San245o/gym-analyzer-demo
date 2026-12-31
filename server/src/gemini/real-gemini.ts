@@ -1,5 +1,5 @@
 import { setTimeout as wait } from 'node:timers/promises';
-import type { Questions } from '../exercises.js';
+import type { Questions, Station } from '../exercises.js';
 import { simplePlan } from '../workout/simple-plan.js';
 import type { Answers, PlanCandidate } from '../workout/types.js';
 import { GeminiError, type Decision, type Gemini, type SecondLook } from './gemini.js';
@@ -12,7 +12,7 @@ const MODEL = 'gemini-3.5-flash-lite';
  * The longest a person waits for each answer, in milliseconds, the retry included. Every one has
  * something to fall back on: a new try, three guesses to pick from, or the simple plan.
  */
-const LIMITS = { decide: 20_000, lookAgain: 10_000, plan: 15_000 };
+const LIMITS = { decide: 20_000, stations: 12_000, lookAgain: 10_000, plan: 15_000 };
 
 interface Options {
   key: string;
@@ -45,6 +45,31 @@ export class RealGemini implements Gemini {
     const machine = (body as { answers?: { machine?: Partial<Decision> } }).answers?.machine;
     if (typeof machine?.choice !== 'string' || typeof machine.probabilities !== 'object') throw new GeminiError('unreadable');
     return { choice: machine.choice, probabilities: machine.probabilities };
+  }
+
+  /** One yes or no question for each station. The photo counts only once. */
+  async stations(jpeg: Buffer, stations: Station[]): Promise<Record<string, number>> {
+    const questions = Object.fromEntries(
+      stations.map(({ id, name, seen }) => [
+        id,
+        {
+          type: 'noul',
+          instructions:
+            'The main subject of this photo is a multi-gym: one frame with several stations. ' +
+            `Does that frame have this station: ${name}? Look at all its sides. Ignore other equipment in the background.`,
+          criteria: { true_description: seen, false_description: 'No part of the frame looks like that.' },
+        },
+      ]),
+    );
+    const body = await this.post('decisions', this.limits.stations, {
+      model: 'gemini-decision-2',
+      input: [photo(jpeg)],
+      questions,
+    });
+    const found = (body as { answers?: Record<string, { noul?: unknown }> }).answers ?? {};
+    const shares = stations.map(({ id }) => [id, found[id]?.noul] as const);
+    if (shares.some(([, share]) => typeof share !== 'number')) throw new GeminiError('unreadable');
+    return Object.fromEntries(shares) as Record<string, number>;
   }
 
   async lookAgain(jpeg: Buffer): Promise<SecondLook> {

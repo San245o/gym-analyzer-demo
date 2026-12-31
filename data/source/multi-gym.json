@@ -1,0 +1,89 @@
+[
+  {
+    "id": "chest_press",
+    "name": "Chest press",
+    "usual": true,
+    "seen": "Two press arms or handles in front of a seat with a back pad, pushed forward from the chest.",
+    "exercises": ["machine-chest-press"]
+  },
+  {
+    "id": "chest_fly",
+    "name": "Chest fly",
+    "seen": "Two separate arms with tall forearm pads or long upright handles beside a seat, that swing together in front of the chest. Press arms joined by one bar are not this.",
+    "exercises": ["machine-pec-fly"]
+  },
+  {
+    "id": "shoulder_press",
+    "name": "Shoulder press",
+    "seen": "Handles at shoulder height beside a seat that are pushed straight up, on an arm of their own.",
+    "exercises": ["selectorized-overhead-press-machine"]
+  },
+  {
+    "id": "lat_pulldown",
+    "name": "Lat pulldown",
+    "usual": true,
+    "seen": "A bar on a cable or hook at the very top of the frame, to be pulled down.",
+    "exercises": [
+      "lat-pulldown",
+      "wide-grip-lat-pulldown",
+      "straight-arm-lat-pulldown",
+      "cable-bar-pushdown",
+      "reverse-grip-tricep-pushdown"
+    ]
+  },
+  {
+    "id": "low_cable",
+    "name": "Low cable",
+    "seen": "A pulley or cable end close to the floor, for example a hook, chain, snap clip or short bar at the foot of the frame.",
+    "exercises": ["cable-bar-curl", "cable-upright-row"]
+  },
+  {
+    "id": "seated_row",
+    "name": "Seated row",
+    "seen": "A low cable with a fixed flat foot plate or foot bar right in front of it, for bracing the feet while rowing. The two moving pedals of a stepper and the feet of the frame are not one.",
+    "exercises": ["machine-seated-cable-row"]
+  },
+  {
+    "id": "leg_extension",
+    "name": "Leg extension",
+    "usual": true,
+    "seen": "An upright lever or a pair of upright metal bars right at the front edge of the seat, hinged near seat height, that swings forward when the shins push it. Foam rollers may be missing.",
+    "exercises": ["machine-leg-extension", "machine-single-leg-extension"]
+  },
+  {
+    "id": "leg_curl",
+    "name": "Leg curl",
+    "seen": "Two pairs of foam rollers on the leg lever, or a separate standing place, so that the heel can be pulled up behind the body.",
+    "exercises": ["hamstring-curl"]
+  },
+  {
+    "id": "leg_press",
+    "name": "Leg press",
+    "seen": "A large plate for both feet in front of a seat, pushed away with the legs.",
+    "exercises": ["machine-horizontal-leg-press", "single-leg-press"]
+  },
+  {
+    "id": "arm_curl",
+    "name": "Arm curl pad",
+    "seen": "A sloping pad in front of a seat to rest the upper arms on.",
+    "exercises": ["machine-preacher-curl"]
+  },
+  {
+    "id": "ab_crunch",
+    "name": "Ab crunch",
+    "seen": "Pads or straps for the chest or shoulders that are pulled forward and down against the weight stack.",
+    "exercises": ["machine-crunch"]
+  },
+  {
+    "id": "dip_knee_raise",
+    "name": "Dips and knee raise",
+    "seen": "Two parallel bars or forearm rests at waist or chest height with room below for the legs to hang.",
+    "exercises": ["parallel-bar-dips", "dip-bar-knee-raise", "captains-chair-knee-raise"]
+  },
+  {
+    "id": "pull_up",
+    "name": "Pull-up bar",
+    "seen": "A fixed bar or fixed grips at the top of the frame for hanging. A bar that hangs on a cable is not this.",
+    "exercises": ["pull-ups", "chin-ups", "scapular-pull-up"]
+  }
+]

@@ -1,8 +1,12 @@
 import { z } from 'zod';
 
-/** Label and name of every machine the server knows. */
+/** Label and name of every machine the server knows, and the stations a multi-gym can have. */
 export const machinesSchema = z.object({
   machines: z.record(z.string().min(1)).refine(names => Object.keys(names).length > 0),
+  stations: z
+    .array(z.object({ id: z.string(), name: z.string(), usual: z.boolean() }))
+    .min(1)
+    .optional(),
 });
 
 export const statusSchema = z.object({ ok: z.literal(true), hasKey: z.boolean() });
@@ -12,6 +16,8 @@ export const detectionSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('sure'), machine: z.string() }),
   z.object({ status: z.literal('unsure'), guesses: z.array(z.string()) }),
 ]);
+
+export const stationsSchema = z.object({ stations: z.array(z.string()) });
 
 export const exerciseSchema = z.object({
   id: z.string(),

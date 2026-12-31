@@ -1,3 +1,4 @@
+import type { Station } from '../exercises.js';
 import type { Gemini, SecondLook } from '../gemini/gemini.js';
 import { Limit } from './limit.js';
 import { cleanPhoto } from './photo.js';
@@ -15,7 +16,15 @@ export type Detection = ({ status: 'sure'; machine: string } | { status: 'unsure
 export class DetectionService {
   private readonly limit = new Limit(4);
 
-  constructor(private readonly labels: string[]) {}
+  constructor(private readonly labels: string[], private readonly parts: Station[] = []) {}
+
+  /** The stations of the multi-gym in a photo. The person can still change them. */
+  stations(photo: Buffer, gemini: Gemini) {
+    return this.limit.run(async () => {
+      const scores = await gemini.stations(await cleanPhoto(photo), this.parts);
+      return { stations: this.parts.map(({ id }) => id).filter(id => (scores[id] ?? 0) >= DECIDES_FROM), scores };
+    });
+  }
 
   /** Nothing is stored or logged here: the photo lives only as long as this call. */
   identify(photo: Buffer, gemini: Gemini): Promise<Detection> {

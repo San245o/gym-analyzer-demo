@@ -7,13 +7,16 @@ import type { MachineRow } from '@viewmodels/machineRows';
 
 interface Props {
   row: MachineRow;
+  /** Only for a multi-gym. Null while they are being looked for. */
+  stations?: { id: string; name: string; on: boolean }[] | null;
+  onStation: (id: string) => void;
   onPick: (machine: Machine) => void;
   onChange: () => void;
   onRemove: () => void;
   onRetry: () => void;
 }
 
-export function MachineCard({ row, onPick, onChange, onRemove, onRetry }: Props) {
+export function MachineCard({ row, stations, onStation, onPick, onChange, onRemove, onRetry }: Props) {
   const { result, photos } = row;
   const name = 'machine' in result ? machineName(result.machine) : 'this photo';
   return (
@@ -77,6 +80,22 @@ export function MachineCard({ row, onPick, onChange, onRemove, onRetry }: Props)
           ))}
         </View>
       )}
+      {stations !== undefined && (
+        <View style={styles.stations}>
+          <Txt variant="label" color="textSecondary">
+            {stations ? 'Tick the stations it has. Brands differ.' : 'Looking for its stations...'}
+          </Txt>
+          {stations ? (
+            <View style={styles.guesses}>
+              {stations.map(({ id, name: station, on }) => (
+                <Chip key={id} tick text={station} selected={on} onPress={() => onStation(id)} />
+              ))}
+            </View>
+          ) : (
+            <Shimmer height={44} width="100%" />
+          )}
+        </View>
+      )}
       {result.state !== 'waiting' && (
         <View style={styles.actions}>
           {result.state === 'failed' && <Button kind="link" title="Try again" icon="refresh" onPress={onRetry} />}
@@ -105,6 +124,7 @@ const styles = StyleSheet.create(theme => ({
     backgroundColor: theme.colors.surfaceAlt,
   },
   text: { flex: 1, gap: theme.space(2) },
+  stations: { gap: theme.space(3) },
   guesses: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space(2) },
   actions: { flexDirection: 'row', flexWrap: 'wrap', marginLeft: -theme.space(4) },
 }));

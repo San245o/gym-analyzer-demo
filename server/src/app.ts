@@ -4,9 +4,9 @@ import { Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DetectionService } from './detection/detection.service.js';
-import type { Exercise } from './exercises.js';
+import type { Exercise, Station } from './exercises.js';
 import { ACCESS_CODE } from './http/access.guard.js';
-import { ApiController, GEMINIS, LABELS, NAMES, type Geminis } from './http/api.controller.js';
+import { ApiController, GEMINIS, LABELS, NAMES, STATIONS, type Geminis } from './http/api.controller.js';
 import { FailFilter } from './http/fail.js';
 import { WorkoutService } from './workout/workout.service.js';
 
@@ -17,6 +17,8 @@ export interface Setup {
   /** Label and name of each machine, for the app. */
   names: Record<string, string>;
   exercises: Exercise[];
+  /** The stations a multi-gym can have. */
+  stations: Station[];
   /** Folders for the 3D page and its files. */
   player: string | null;
   threeD: string | null;
@@ -35,8 +37,9 @@ export async function createApp(setup: Setup) {
         { provide: GEMINIS, useValue: setup.geminis },
         { provide: LABELS, useValue: setup.labels },
         { provide: NAMES, useValue: setup.names },
-        { provide: DetectionService, useValue: new DetectionService(setup.labels) },
-        { provide: WorkoutService, useValue: new WorkoutService(setup.exercises) },
+        { provide: STATIONS, useValue: setup.stations },
+        { provide: DetectionService, useValue: new DetectionService(setup.labels, setup.stations) },
+        { provide: WorkoutService, useValue: new WorkoutService(setup.exercises, setup.stations) },
       ],
     },
     { logger: ['error', 'warn'] },

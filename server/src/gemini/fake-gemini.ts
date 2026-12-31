@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
+import type { Station } from '../exercises.js';
 import { simplePlan } from '../workout/simple-plan.js';
 import type { Answers, PlanCandidate } from '../workout/types.js';
 import type { Decision, Gemini, SecondLook } from './gemini.js';
@@ -29,6 +30,11 @@ export class FakeGemini implements Gemini {
     if (n % 4 === 0) return { choice: UNSURE[0]!, probabilities: { [UNSURE[0]!]: 0.46, [UNSURE[1]!]: 0.31, [UNSURE[2]!]: 0.12 } };
     const machine = SURE[(n >>> 4) % SURE.length]!;
     return { choice: machine, probabilities: { [machine]: 0.95 } };
+  }
+
+  async stations(_: Buffer, stations: Station[]) {
+    await wait(this.delay);
+    return Object.fromEntries(stations.map(({ id, usual }) => [id, usual ? 0.95 : 0.05]));
   }
 
   async lookAgain(): Promise<SecondLook> {

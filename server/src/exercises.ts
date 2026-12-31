@@ -20,6 +20,19 @@ export interface Exercise {
 
 export const readExercises = () => JSON.parse(readFileSync(join(root, 'data', 'exercises.json'), 'utf8')) as Exercise[];
 
+/** One place to train on a multi-gym. Every brand puts others together. */
+export interface Station {
+  id: string;
+  name: string;
+  /** Nearly every multi-gym has it, so it counts when nobody has looked. */
+  usual?: boolean;
+  /** What a photo shows when the station is there. */
+  seen: string;
+  exercises: string[];
+}
+
+export const readStations = () => JSON.parse(readFileSync(join(root, 'data', 'source', 'multi-gym.json'), 'utf8')) as Station[];
+
 export interface Questions {
   machine: { type: string; instructions: string; criteria: Record<string, string> };
 }

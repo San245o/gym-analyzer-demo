@@ -2,24 +2,29 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, type Order } from '@core/api/api';
 import { toErrorKind } from '@core/api/errors';
+import { MULTI_GYM } from '@core/machines';
 import { useSession } from '@core/store/session';
 import { useSettings } from '@core/store/settings';
 import { machineRows, settledMachines } from './machineRows';
 
 export function useWorkout() {
-  const { photos, results, extra, answers, measure } = useSession();
+  const { photos, results, extra, stations, answers, measure } = useSession();
   const demo = useSettings(s => s.demo);
   const server = useSettings(s => s.server);
   const { body, ...rest } = answers;
   const order = useMemo<Order>(
-    () => ({ machines: settledMachines(machineRows(photos, results, extra)).sort(), answers: rest }),
+    () => {
+      const list = settledMachines(machineRows(photos, results, extra)).sort();
+      const ticked = list.includes(MULTI_GYM) && stations?.ticked;
+      return { machines: list, answers: rest, ...(ticked && { stations: [...ticked].sort() }) };
+    },
     // `rest` is a new object each time, `answers` is not.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [photos, results, extra, answers],
+    [photos, results, extra, stations, answers],
   );
-  const { machines, answers: given } = order;
+  const { machines, stations: has, answers: given } = order;
   const workout = useQuery({
-    queryKey: ['workout', demo, machines, given],
+    queryKey: ['workout', demo, machines, has, given],
     queryFn: async ({ signal }) => {
       const start = Date.now();
       const result = await api.workout(order, signal);
@@ -28,7 +33,7 @@ export function useWorkout() {
     },
   });
   const guess = useQuery({
-    queryKey: ['first-guess', machines, given],
+    queryKey: ['first-guess', machines, has, given],
     queryFn: ({ signal }) => api.firstGuess(order, signal),
   });
   const data = workout.data;

@@ -32,17 +32,25 @@ interface Debug {
   fps?: number;
 }
 
+/** The stations of the multi-gym. `ticked` is null while the photos are being looked at. */
+export interface Stations {
+  key: string;
+  ticked: string[] | null;
+}
+
 interface Session {
   photos: Photo[];
   results: Record<string, Result>;
   /** Machines added by hand, without a photo. */
   extra: Machine[];
+  stations: Stations | null;
   answers: Answers;
   debug: Debug;
   addPhotos: (photos: Photo[]) => void;
   removePhotos: (ids: string[]) => void;
   setResult: (id: string, result: Result) => void;
   setExtra: (extra: Machine[]) => void;
+  setStations: (stations: Stations | null) => void;
   answer: (change: Partial<Answers>) => void;
   measure: (change: Debug) => void;
 }
@@ -52,6 +60,7 @@ export const useSession = create<Session>()(set => ({
   photos: [],
   results: {},
   extra: [],
+  stations: null,
   answers: { level: null, goal: null, focus: [], minutes: null, injuries: [], body: 'male' },
   debug: {},
   addPhotos: photos => set(s => ({ photos: [...s.photos, ...photos].slice(0, MAX_PHOTOS) })),
@@ -63,6 +72,7 @@ export const useSession = create<Session>()(set => ({
   // A late answer for a photo that is gone is dropped.
   setResult: (id, result) => set(s => (s.photos.some(p => p.id === id) ? { results: { ...s.results, [id]: result } } : s)),
   setExtra: extra => set({ extra: [...new Set(extra)] }),
+  setStations: stations => set({ stations }),
   answer: change => set(s => ({ answers: { ...s.answers, ...change } })),
   measure: change => set(s => ({ debug: { ...s.debug, ...change } })),
 }));

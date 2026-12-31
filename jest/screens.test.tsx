@@ -162,6 +162,25 @@ test('Machines: change, add by hand and remove', async () => {
   expect(text()).toContain('No machines');
 });
 
+test('Machines: a multi-gym needs at least one station, and the user can change them', async () => {
+  jest.spyOn(api, 'detect').mockResolvedValue({ status: 'sure', machine: 'multi_gym' });
+  let answer!: (found: { stations: string[] }) => void;
+  jest.spyOn(api, 'stations').mockReturnValue(new Promise(resolve => (answer = resolve)));
+  useSession.getState().addPhotos([photo('a')]);
+  await show(<MachinesScreen />);
+  expect(text()).toContain('Looking for the stations');
+  expect(button('Continue').props.disabled).toBe(true);
+  await act(async () => answer({ stations: ['leg_press'] }));
+  expect(button('Continue').props.disabled).toBe(false);
+  await press('Leg press');
+  expect(text()).toContain('Pick at least one station');
+  expect(button('Continue').props.disabled).toBe(true);
+  await press('Low cable');
+  expect(useSession.getState().stations?.ticked).toEqual(['low_cable']);
+  await press('Remove Multi-Gym');
+  expect(useSession.getState().stations).toBeNull();
+});
+
 test('Questions: all six, then the workout', async () => {
   await show(<QuestionsScreen />);
   expect(button('Next').props.disabled).toBe(true);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readExercises, readQuestions, type Exercise } from '../src/exercises.js';
+import { readExercises, readQuestions, readStations, type Exercise } from '../src/exercises.js';
 import { FakeGemini } from '../src/gemini/fake-gemini.js';
 import type { Gemini } from '../src/gemini/gemini.js';
 import { findCandidates } from '../src/workout/candidates.js';
@@ -31,7 +31,7 @@ const ok = (workout: Workout) => {
   if (workout.status !== 'ok') throw new Error(workout.status);
   return workout;
 };
-const service = new WorkoutService(all);
+const service = new WorkoutService(all, readStations());
 const exercise = (id: string, more: Partial<Exercise> = {}): Exercise => ({
   id,
   name: id,
@@ -43,6 +43,31 @@ const exercise = (id: string, more: Partial<Exercise> = {}): Exercise => ({
   level: 'beginner',
   avoid_if: [],
   ...more,
+});
+
+describe('multi-gym', () => {
+  const offered = async (stations?: string[]) => {
+    const { gemini, seen } = planning(() => ({}));
+    await service.create(['multi_gym'], answers(), gemini, stations);
+    return seen.list!.filter(c => c.machine === 'multi_gym').map(c => c.id);
+  };
+  const of = (...ids: string[]) =>
+    readStations()
+      .filter(({ id }) => ids.includes(id))
+      .flatMap(({ exercises }) => exercises)
+      .sort();
+
+  it('offers only what the ticked stations can do', async () => {
+    expect((await offered(['leg_curl', 'lat_pulldown'])).sort()).toEqual(of('leg_curl', 'lat_pulldown'));
+  });
+  it('counts on the usual stations when an older app sends none', async () => {
+    expect((await offered()).sort()).toEqual(of('chest_press', 'lat_pulldown', 'leg_extension'));
+  });
+  it('has 3D exercises for every station', () => {
+    const known = new Set(all.map(e => e.id));
+    for (const { id, exercises } of readStations())
+      expect([id, exercises.length > 0 && exercises.every(e => known.has(e))]).toEqual([id, true]);
+  });
 });
 
 describe('safety rules', () => {

@@ -8,7 +8,7 @@ const AT_ONCE = 4;
 /** An older or unreachable server is no problem here: the app keeps the list it has. */
 const refreshMachines = () =>
   api.machines().then(
-    ({ machines }) => setMachineNames(machines),
+    ({ machines, stations }) => setMachineNames({ names: machines, ...(stations && { stations }) }),
     () => {},
   );
 

@@ -3,13 +3,14 @@ import { searchMachines, useMachineNames, type Machine } from '@core/machines';
 import { useSession } from '@core/store/session';
 import { useSettings } from '@core/store/settings';
 import { detect } from './detect';
+import { checkStations, multiGym, stationsKey } from './stations';
 import { allSettled, machineRows, settledMachines, type MachineRow } from './machineRows';
 
 export function useMachines() {
-  const { photos, results, extra, setResult, setExtra, removePhotos } = useSession();
+  const { photos, results, extra, setResult, setExtra, removePhotos, stations, setStations } = useSession();
   const demo = useSettings(s => s.demo);
   // Draws the list again when the server knows more machines.
-  useMachineNames();
+  const known = useMachineNames();
   const rows = useMemo(() => machineRows(photos, results, extra), [photos, results, extra]);
   /** The row that is being changed, 'new' for a machine added by hand, or null. */
   const [editing, setEditing] = useState<MachineRow | 'new' | null>(null);
@@ -18,6 +19,16 @@ export function useMachines() {
   useEffect(() => {
     detect(useSession.getState().photos.filter(photo => !useSession.getState().results[photo.id]));
   }, []);
+
+  const multi = multiGym(rows);
+  const multiKey = multi ? stationsKey(multi) : null;
+  useEffect(() => {
+    if (multi) checkStations(multi);
+    else if (useSession.getState().stations) setStations(null);
+    // Only when a multi-gym appears, goes away or gets another photo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [multiKey]);
+  const ticked = multi ? stations?.ticked ?? null : null;
 
   const choose = (row: MachineRow, machine: Machine) => {
     for (const photo of row.photos) setResult(photo.id, { state: 'chosen', machine });
@@ -34,12 +45,23 @@ export function useMachines() {
   return {
     demo,
     rows,
-    done: allSettled(rows),
+    done: allSettled(rows) && (!multi || Boolean(ticked?.length)),
     hint: waiting
       ? `Looking at ${waiting} ${waiting === 1 ? 'photo' : 'photos'}...`
       : open
       ? `${open} ${open === 1 ? 'photo needs' : 'photos need'} your answer first.`
+      : multi && !ticked
+      ? 'Looking for the stations of your multi-gym...'
+      : multi && !ticked?.length
+      ? 'Pick at least one station of your multi-gym.'
       : null,
+    /** Only for the multi-gym: what it can have, and what is ticked. Null while Gemini is looking. */
+    stationsOf: (row: MachineRow) =>
+      row !== multi ? undefined : ticked && known.stations.map(({ id, name }) => ({ id, name, on: ticked.includes(id) })),
+    toggleStation: (id: string) => {
+      if (!stations || !ticked) return;
+      setStations({ ...stations, ticked: ticked.includes(id) ? ticked.filter(t => t !== id) : [...ticked, id] });
+    },
     editing,
     search,
     setSearch,

@@ -33,6 +33,8 @@ export function MachinesScreen() {
           <Rise key={row.photos[0]?.id ?? row.key} index={i}>
             <MachineCard
               row={row}
+              stations={vm.stationsOf(row)}
+              onStation={vm.toggleStation}
               onPick={machine => vm.choose(row, machine)}
               onChange={() => vm.edit(row)}
               onRemove={() => vm.remove(row)}

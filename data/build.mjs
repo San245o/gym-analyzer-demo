@@ -52,6 +52,9 @@ for (const row of readRows(files.csv)) {
   machines.set(row.animation_id, [...(machines.get(row.animation_id) ?? []), row.machine]);
   if (row.needs_check) unsure.add(row.animation_id);
 }
+// What a multi-gym has differs by brand, so its exercises are listed by station.
+for (const id of new Set(json(files.stations).flatMap(station => station.exercises)))
+  machines.set(id, [...(machines.get(id) ?? []), 'multi_gym']);
 /** UrbanFitt's own exercises come with a level and notes. Notes are added to our own guess, so nothing gets less careful. */
 const ownList = join(libraryFolder(), 'urbanfitt-exercises.json');
 const own = new Map((existsSync(ownList) ? json(ownList) : []).map(e => [e.id, e]));

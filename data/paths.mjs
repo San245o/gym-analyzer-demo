@@ -26,6 +26,7 @@ export const files = {
   csv: join(root, 'data', 'source', 'machine-to-3d-exercises.csv'),
   labels: join(root, 'data', 'source', 'gym-prompt-v4.json'),
   names: join(root, 'data', 'source', 'machine-names.json'),
+  stations: join(root, 'data', 'source', 'multi-gym.json'),
   bodyweight: join(root, 'data', 'source', 'bodyweight.json'),
   reviewed: join(root, 'data', 'source', 'reviewed.json'),
   levels: join(root, 'data', 'source', 'movekit-levels.json'),

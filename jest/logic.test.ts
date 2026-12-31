@@ -10,14 +10,16 @@ import { detect } from '../src/viewmodels/detect';
 import { doseParts } from '../src/viewmodels/format';
 import { allSettled, machineRows, settledMachines } from '../src/viewmodels/machineRows';
 import { commandScript, parseEvent, playerUrl } from '../src/viewmodels/player';
+import { checkStations } from '../src/viewmodels/stations';
 import { isSelected, questions, tap } from '../src/viewmodels/questions';
 
 const photo = (id: string): Photo => ({ id, uri: `file:///${id}.jpg`, type: 'image/jpeg' });
 const first = useSession.getState();
-const { names: shipped } = useMachineNames.getState();
+const known = useMachineNames.getState();
+const shipped = known.names;
 beforeEach(() => {
   useSession.setState(first, true);
-  setMachineNames(shipped);
+  setMachineNames(known);
 });
 
 test('the app ships with the same 69 machines as the prompt', () => {
@@ -130,6 +132,30 @@ test('without the list of the server, unknown names are left out and nothing bre
     1: { state: 'unsure', guesses: [] },
   });
   spy.mockRestore();
+});
+
+describe('stations of a multi-gym', () => {
+  const row = (...ids: string[]) =>
+    machineRows(ids.map(photo), Object.fromEntries(ids.map(id => [id, { state: 'sure' as const, machine: 'multi_gym' }])), [])[0];
+  const ticked = () => useSession.getState().stations?.ticked;
+  afterEach(() => jest.restoreAllMocks());
+
+  test('two photos show two sides, and the same photos are not looked at twice', async () => {
+    const spy = jest
+      .spyOn(api, 'stations')
+      .mockImplementation(async ({ id }) => ({ stations: id === 'a' ? ['chest_press'] : ['leg_press', 'sauna'] }));
+    await checkStations(row('a', 'b'));
+    expect(ticked()).toEqual(['chest_press', 'leg_press']);
+    useSession.getState().setStations({ ...useSession.getState().stations!, ticked: ['leg_press'] });
+    await checkStations(row('a', 'b'));
+    expect(ticked()).toEqual(['leg_press']);
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+  test('the usual ones are ticked when nobody could look', async () => {
+    jest.spyOn(api, 'stations').mockRejectedValue(new ApiError('gemini'));
+    await checkStations(row('a'));
+    expect(ticked()).toEqual(['chest_press', 'lat_pulldown', 'leg_extension']);
+  });
 });
 
 describe('questions', () => {

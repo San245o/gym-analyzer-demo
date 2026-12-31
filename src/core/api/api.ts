@@ -4,7 +4,7 @@ import type { Machine } from '@core/machines';
 import type { Answers, Photo } from '@core/store/session';
 import { useSettings } from '@core/store/settings';
 import { ApiError, toErrorKind } from './errors';
-import { detectionSchema, firstGuessSchema, machinesSchema, statusSchema, workoutSchema } from './schemas';
+import { detectionSchema, firstGuessSchema, machinesSchema, stationsSchema, statusSchema, workoutSchema } from './schemas';
 
 interface Call {
   path: string;
@@ -43,8 +43,16 @@ async function call<T>(schema: ZodType<T, ZodTypeDef, unknown>, { path, body, ti
   }
 }
 
+function upload({ uri, type }: Photo) {
+  const body = new FormData();
+  body.append('photo', { uri, type, name: 'photo' } as unknown as Blob);
+  return body;
+}
+
 export interface Order {
   machines: Machine[];
+  /** What the multi-gym has, if there is one. */
+  stations?: string[];
   answers: Omit<Answers, 'body'>;
 }
 
@@ -53,11 +61,9 @@ export const api = {
 
   machines: () => call(machinesSchema, { path: '/api/machines', timeout: 6000 }),
 
-  detect: (photo: Photo) => {
-    const body = new FormData();
-    body.append('photo', { uri: photo.uri, type: photo.type, name: 'photo' } as unknown as Blob);
-    return call(detectionSchema, { path: '/api/detect', body, timeout: 120_000 });
-  },
+  detect: (photo: Photo) => call(detectionSchema, { path: '/api/detect', body: upload(photo), timeout: 120_000 }),
+
+  stations: (photo: Photo) => call(stationsSchema, { path: '/api/stations', body: upload(photo), timeout: 30_000 }),
 
   workout: (order: Order, signal?: AbortSignal) =>
     call(workoutSchema, { path: '/api/workout', body: order, timeout: 110_000, signal }),
