@@ -10,6 +10,7 @@
     "data:build": "node data/build.mjs",
     "data:check": "node data/check.mjs",
     "server": "yarn --cwd server start",
+    "server:watch": "yarn --cwd server watch",
     "player:build": "yarn --cwd player build",
     "data:test": "node --test data/check.test.mjs"
   },
