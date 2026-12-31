@@ -30,10 +30,11 @@ export async function detect(photos: Photo[]) {
     for (let photo = queue.shift(); photo; photo = queue.shift()) {
       try {
         const answer = await api.detect(photo);
-        const labels = answer.status === 'sure' ? [answer.machine] : answer.guesses;
+        const labels = answer.status === 'sure' ? [answer.machine, ...(answer.also ?? [])] : answer.guesses;
         if (!labels.every(isMachine)) await names;
+        const also = labels.slice(1).filter(isMachine);
         if (answer.status === 'sure' && isMachine(answer.machine))
-          setResult(photo.id, { state: 'sure', machine: answer.machine });
+          setResult(photo.id, { state: 'sure', machine: answer.machine, ...(also.length ? { also } : {}) });
         else
           setResult(photo.id, { state: 'unsure', guesses: answer.status === 'unsure' ? answer.guesses.filter(isMachine) : [] });
       } catch (error) {

@@ -4,7 +4,8 @@ import { FakeGemini } from '../src/gemini/fake-gemini.js';
 import type { Gemini } from '../src/gemini/gemini.js';
 import { findCandidates } from '../src/workout/candidates.js';
 import { GOALS, INJURIES, MINUTES, type Answers, type PlanCandidate, type Workout } from '../src/workout/types.js';
-import { WorkoutService } from '../src/workout/workout.service.js';
+import { kind } from '../src/workout/simple-plan.js';
+import { forGemini, WorkoutService } from '../src/workout/workout.service.js';
 
 const all = readExercises();
 const { labels } = readQuestions();
@@ -158,8 +159,13 @@ describe('when there are few exercises', () => {
   it('adds bodyweight exercises where the level leaves too little', () => {
     const on = (machine: string, level: 'beginner' | 'advanced') =>
       findCandidates(all, [machine], answers({ level })).map(c => c.added ?? c.exercise.id);
-    expect(on('ghd_machine', 'advanced')).toEqual(['glute-ham-raise', 'ghd-back-extension', 'ghd-sit-up']);
-    expect(new Set(on('ghd_machine', 'beginner'))).toEqual(new Set(['bodyweight']));
+    expect(on('ghd_machine', 'advanced')).toEqual([
+      'glute-ham-raise',
+      'ghd-back-extension',
+      'ghd-sit-up',
+      'short-range-ghd-back-extension',
+    ]);
+    expect(new Set(on('ghd_machine', 'beginner'))).toEqual(new Set(['short-range-ghd-back-extension', 'bodyweight']));
     expect(on('ab_roller', 'beginner').slice(0, 2)).toEqual(['short-ab-wheel-rollout-to-a-wall', 'bodyweight']);
   });
 });
@@ -187,7 +193,7 @@ describe('the answer of Gemini is checked', () => {
       amount: 10,
       restSeconds: 60,
     });
-    expect(Object.keys(seen.list![0]!).sort()).toEqual(['id', 'level', 'machine', 'measure', 'muscles', 'name']);
+    expect(Object.keys(seen.list![0]!).sort()).toEqual(['id', 'kind', 'level', 'machine', 'measure', 'muscles', 'name']);
   });
 
   it('drops invented ids, duplicates and unreasonable numbers', async () => {
@@ -239,7 +245,9 @@ describe('the answer of Gemini is checked', () => {
       ];
       return { exercises: first.map(id => line(id, id === cardio.id ? { sets: 1, amount: 6 } : {})) };
     });
-    const { exercises, minutes, source } = ok(await service.create(machines, answers({ minutes: 45 }), gemini));
+    const { exercises, minutes, source } = ok(
+      await service.create(machines, answers({ minutes: 45, goal: 'general_fitness' }), gemini),
+    );
     const given = exercises.map(e => e.id);
     expect(source).toBe('gemini');
     expect(given.slice(0, 2)).toEqual(first.slice(0, 2));
@@ -254,6 +262,94 @@ describe('the answer of Gemini is checked', () => {
     const { gemini } = planning(list => ({ exercises: list.map(c => line(c.id, { sets: 6, rest_seconds: 240 })) }));
     const workout = ok(await service.create(['dumbbell'], answers({ minutes: 60 }), gemini));
     expect(workout.minutes).toBeLessThanOrEqual(69);
+  });
+});
+
+describe('the rules, whatever Gemini wishes', () => {
+  const gym = [
+    'hip_abduction_adduction_machine',
+    'dip_chin_assist_machine',
+    'dumbbell',
+    'lat_pulldown_machine',
+    'leg_extension_machine',
+    'seated_leg_curl_machine',
+    'chest_press_machine',
+    'chest_fly_machine',
+    'squat_rack',
+    'smith_machine',
+    'exercise_bike',
+    'stepmill',
+    'lateral_raises_machine',
+  ];
+  const main = (w: { exercises: { muscles: { name: string }[] }[] }) => w.exercises.map(e => e.muscles[0]!.name);
+  /** A plan with only chest exercises and curls. */
+  const lopsided = planning(list => ({
+    exercises: list.filter(c => ['Chest', 'Biceps'].includes(c.muscles[0]!)).map(c => line(c.id)),
+  })).gemini;
+  const make = async (more: Partial<Answers>, machines = gym) => ok(await service.create(machines, answers(more), lopsided));
+
+  it.each([
+    ['everything', gym],
+    ['a small gym', ['treadmill', 'exercise_bike', 'dumbbell', 'multi_gym']],
+    ['only the stairs', ['stepmill']],
+  ])('ends with cardio to lose fat, with %s', async (_, machines) => {
+    for (const focus of [[], ['chest']] as Answers['focus'][]) {
+      const { exercises } = await make({ level: 'beginner', goal: 'lose_fat', minutes: 30, focus }, machines);
+      expect(exercises.filter(e => e.measure === 'minutes')).toHaveLength(1);
+      expect(exercises.at(-1)!.measure).toBe('minutes');
+    }
+  });
+
+  it('trains the whole body, and the back as often as the chest', async () => {
+    const muscles = main(await make({ level: 'beginner' }));
+    const count = (...names: string[]) => muscles.filter(m => names.includes(m)).length;
+    expect(count('Quads')).toBeGreaterThan(0);
+    expect(count('Glutes', 'Hamstrings')).toBeGreaterThan(0);
+    expect(count('Front Delts', 'Side Delts', 'Rear Delts')).toBeGreaterThan(0);
+    expect(count('Lats', 'Upper Back')).toBeGreaterThanOrEqual(count('Chest'));
+  });
+
+  it('gives heavy sets of compound exercises to get stronger', async () => {
+    const { exercises } = await make({ goal: 'get_stronger', minutes: 60 });
+    expect(exercises.length).toBeGreaterThanOrEqual(4);
+    for (const e of exercises.slice(0, 4)) {
+      expect(e.muscles.filter(m => m.share >= 0.6).length).toBeGreaterThan(1);
+      expect(e).toMatchObject({ measure: 'reps', sets: 4 });
+      expect(e.amount).toBeLessThanOrEqual(6);
+    }
+  });
+
+  it('has no two exercises of one kind when there are others', async () => {
+    for (const focus of [[], ['arms'], ['back', 'arms']] as Answers['focus'][]) {
+      const list = findCandidates(all, gym, answers({ focus })).map(forGemini);
+      const { exercises } = await make({ focus, level: 'intermediate' });
+      const kinds = exercises.map(e => kind(list.find(c => c.id === e.id)!));
+      expect(new Set(kinds).size).toBeGreaterThanOrEqual(kinds.length - 1);
+    }
+    const same = (a: string, b: string, muscle: string) =>
+      expect(kind({ name: a, muscles: [muscle] })).toBe(kind({ name: b, muscles: [muscle] }));
+    same('Dumbbell Curl', 'Seated Dumbbell Curl', 'Biceps');
+    same('Push Up', 'Bodyweight Knee Push Ups', 'Chest');
+    expect(kind({ name: 'Machine Pec Fly', muscles: ['Chest'] })).not.toBe(
+      kind({ name: 'Machine Chest Press', muscles: ['Chest'] }),
+    );
+  });
+
+  it('fills the time with bodyweight exercises when the machines cannot', async () => {
+    const one = await make({ level: 'beginner' }, ['lat_pulldown_machine']);
+    expect(one.minutes).toBeGreaterThan(34);
+    expect(one.exercises.filter(e => e.machine).length).toBeGreaterThan(0);
+    expect(one.exercises.filter(e => !e.machine).every(e => e.added === 'bodyweight')).toBe(true);
+  });
+
+  it('gives beginners no barbell lifts that are harder than a squat', () => {
+    const level = (id: string) => all.find(e => e.id === id)!.level;
+    expect([level('pause-squat'), level('barbell-rack-pull'), level('stair-climber')]).toEqual([
+      'intermediate',
+      'intermediate',
+      'beginner',
+    ]);
+    expect(all.find(e => e.id === 'assault-bike')!.machines).toEqual(['air_bike']);
   });
 });
 

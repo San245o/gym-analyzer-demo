@@ -12,6 +12,23 @@ export function bodyParts(notes) {
   return BODY_PARTS.filter(part => notes.some(note => (words[part] ?? new RegExp(part)).test(note)));
 }
 
+/**
+ * Levels of MoveKit that make no sense next to the others: a pause squat is not easier than a squat.
+ * Not checked by a trainer, so reviewed.json still wins.
+ */
+export const LEVEL_FIXES = {
+  'pause-squat': 'intermediate',
+  'barbell-rack-pull': 'intermediate',
+  'sumo-deadlift': 'intermediate',
+  'good-mornings': 'intermediate',
+  'smith-machine-front-squat': 'intermediate',
+  'kettlebell-push-press': 'intermediate',
+  'kettlebell-assisted-bulgarian-split-squat': 'intermediate',
+  'single-legged-romanian-deadlifts': 'intermediate',
+  'jump-squats': 'intermediate',
+  'stair-climber': 'beginner',
+};
+
 export function guessLevel({ name }) {
   if (/snatch|clean|jerk|dragon flag|low box|turkish|pistol|muscle.?up/i.test(name)) return 'advanced';
   if (
@@ -29,7 +46,7 @@ export function measure({ id, name, set }, bodyweight) {
   if (id === 'skip-a-step-stair-climb') return 'minutes';
   // Holds inside a repetition, and pull-ups with straight legs, are still counted in repetitions.
   if (/with (2.second )?hold|l-sit pull/i.test(name)) return 'reps';
-  if (/plank|hold|isometric|l-sit|hollow|carry|\bhang$|wall sit|battle rope|\bsled\b/i.test(name)) return 'seconds';
+  if (/plank|hold|isometric|l-sit|hollow|carry|\bhang$|wall sit|battle rope|\bsled\b|foam roll/i.test(name)) return 'seconds';
   if (set !== 'r_cardio') return 'reps';
   return bodyweight || id === 'burpee' ? 'seconds' : 'minutes';
 }

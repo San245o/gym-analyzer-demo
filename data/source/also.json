@@ -1,0 +1,47 @@
+[
+  {
+    "with": ["lat_pulldown_machine"],
+    "add": "seated_row_machine",
+    "seen": "The lat pulldown also has a low row: a long low bench or seat sticking out on the floor frame, and a foot rest or roller near the floor to brace the feet against. A lat pulldown with only one small seat under the thigh pads does not have this."
+  },
+  {
+    "with": ["seated_row_machine"],
+    "add": "lat_pulldown_machine",
+    "seen": "A high pulley at the top of the same frame with a long bar or handles to be pulled down, and thigh pads that hold the legs."
+  },
+  {
+    "with": ["leg_extension_machine"],
+    "add": "leg_curl_machine",
+    "seen": "One leg machine that does both: a roller for the front of the shins, and also a second roller or a long pad for curling the legs back."
+  },
+  {
+    "with": ["leg_curl_machine", "lying_down_leg_curl_machine", "seated_leg_curl_machine"],
+    "add": "leg_extension_machine",
+    "seen": "One leg machine that does both leg curls and leg extensions: two rollers on one lever or bench, one at knee height and one at ankle height, below the front edge of the pad."
+  },
+  {
+    "with": ["dumbbell"],
+    "add": "kettlebell",
+    "seen": "One or more kettlebells, ball-shaped weights with a loop handle on top, close to the camera."
+  },
+  {
+    "with": ["kettlebell"],
+    "add": "dumbbell",
+    "seen": "One or more dumbbells, short bars with a weight at each end, close to the camera."
+  },
+  {
+    "with": ["squat_rack", "bench_press"],
+    "add": "barbell",
+    "seen": "A long loose barbell lying on the hooks of the rack or stand."
+  },
+  {
+    "with": ["squat_rack"],
+    "add": "pull_up_bar",
+    "seen": "A bar or handles across the top of the rack for pull-ups, high enough to hang from."
+  },
+  {
+    "with": ["chest_press_machine"],
+    "add": "shoulder_press_machine",
+    "seen": "A multi press: a separate seat pad and back pad, joined by a hinge, so that the back pad can be set flat, inclined or upright under the same press arm. One single long pad, or a back pad welded in one position, is not this."
+  }
+]

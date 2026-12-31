@@ -13,7 +13,8 @@ export const statusSchema = z.object({ ok: z.literal(true), hasKey: z.boolean() 
 
 /** Any name is fine here: the server may know more machines than this app. The app leaves those out. */
 export const detectionSchema = z.discriminatedUnion('status', [
-  z.object({ status: z.literal('sure'), machine: z.string() }),
+  // `also`: what else is in the photo, such as kettlebells below the dumbbells. Older servers leave it out.
+  z.object({ status: z.literal('sure'), machine: z.string(), also: z.array(z.string()).optional() }),
   z.object({ status: z.literal('unsure'), guesses: z.array(z.string()) }),
 ]);
 

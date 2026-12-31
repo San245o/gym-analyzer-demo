@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from './app.js';
-import { readExercises, readQuestions, readStations } from './exercises.js';
+import { readAlso, readExercises, readQuestions, readStations } from './exercises.js';
 import { FakeGemini } from './gemini/fake-gemini.js';
 import { RealGemini } from './gemini/real-gemini.js';
 import { newAccessCode } from './http/access.guard.js';
@@ -22,6 +22,7 @@ const port = Number(process.env.PORT) || 4000;
 const key = process.env.GEMINI_API_KEY?.trim();
 const code = newAccessCode();
 const { questions, labels, names } = readQuestions();
+const also = readAlso();
 const threeD = threeDFolder();
 const player = existsSync(join(playerFolder, 'index.html')) ? playerFolder : null;
 
@@ -31,8 +32,9 @@ const app = await createApp({
   names,
   exercises: readExercises(),
   stations: readStations(),
+  also,
   geminis: {
-    real: key ? new RealGemini({ key, questions, labels, log: line => console.log(`  ${line}`) }) : null,
+    real: key ? new RealGemini({ key, questions, labels, also, log: line => console.log(`  ${line}`) }) : null,
     fake: new FakeGemini(),
   },
   player,

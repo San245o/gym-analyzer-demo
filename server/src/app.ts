@@ -4,7 +4,7 @@ import { Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DetectionService } from './detection/detection.service.js';
-import type { Exercise, Station } from './exercises.js';
+import type { Also, Exercise, Station } from './exercises.js';
 import { ACCESS_CODE } from './http/access.guard.js';
 import { ApiController, GEMINIS, LABELS, NAMES, STATIONS, type Geminis } from './http/api.controller.js';
 import { FailFilter } from './http/fail.js';
@@ -19,6 +19,8 @@ export interface Setup {
   exercises: Exercise[];
   /** The stations a multi-gym can have. */
   stations: Station[];
+  /** What is often in the same photo as another machine. */
+  also?: Also[];
   /** Folders for the 3D page and its files. */
   player: string | null;
   threeD: string | null;
@@ -38,7 +40,7 @@ export async function createApp(setup: Setup) {
         { provide: LABELS, useValue: setup.labels },
         { provide: NAMES, useValue: setup.names },
         { provide: STATIONS, useValue: setup.stations },
-        { provide: DetectionService, useValue: new DetectionService(setup.labels, setup.stations) },
+        { provide: DetectionService, useValue: new DetectionService(setup.labels, setup.stations, setup.also) },
         { provide: WorkoutService, useValue: new WorkoutService(setup.exercises, setup.stations) },
       ],
     },

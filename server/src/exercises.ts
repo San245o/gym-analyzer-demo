@@ -33,6 +33,17 @@ export interface Station {
 
 export const readStations = () => JSON.parse(readFileSync(join(root, 'data', 'source', 'multi-gym.json'), 'utf8')) as Station[];
 
+/** A machine that is often in the same photo, or part of the same frame, as another one. */
+export interface Also {
+  /** Only counts when the photo shows one of these. */
+  with: string[];
+  add: string;
+  /** What a photo shows when it is there. */
+  seen: string;
+}
+
+export const readAlso = () => JSON.parse(readFileSync(join(root, 'data', 'source', 'also.json'), 'utf8')) as Also[];
+
 export interface Questions {
   machine: { type: string; instructions: string; criteria: Record<string, string> };
 }

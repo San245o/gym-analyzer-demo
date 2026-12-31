@@ -70,6 +70,23 @@ describe('machine rows', () => {
       expect(allSettled(machineRows([photo('a')], { a: result as never }, ['bench']))).toBe(false);
     },
   );
+  test('one photo can show more machines, but each is listed once', () => {
+    const rows = machineRows(
+      photos,
+      {
+        a: { state: 'sure', machine: 'dumbbell', also: ['kettlebell', 'bench'] },
+        b: { state: 'sure', machine: 'bench' },
+        c: { state: 'sure', machine: 'treadmill' },
+      },
+      [],
+    );
+    expect(rows.map(r => [r.key, r.photos.length, r.seenIn?.id])).toEqual([
+      ['dumbbell', 1, undefined],
+      ['bench', 1, undefined],
+      ['treadmill', 1, undefined],
+      ['kettlebell', 0, 'a'],
+    ]);
+  });
   test('nothing at all blocks too', () => expect(allSettled([])).toBe(false));
 });
 

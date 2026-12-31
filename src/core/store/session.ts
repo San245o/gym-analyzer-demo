@@ -12,7 +12,8 @@ export interface Photo {
 
 export type Result =
   | { state: 'waiting' }
-  | { state: 'sure' | 'chosen'; machine: Machine }
+  /** `also`: more machines in the same photo. They go when the user changes the main one. */
+  | { state: 'sure' | 'chosen'; machine: Machine; also?: Machine[] }
   | { state: 'unsure'; guesses: Machine[] }
   | { state: 'failed'; error: ErrorKind };
 

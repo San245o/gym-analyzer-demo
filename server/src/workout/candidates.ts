@@ -1,17 +1,8 @@
 import type { Exercise, Level } from '../exercises.js';
-import type { Answers, Candidate } from './types.js';
+import { FOCUS, MUSCLES, type Answers, type Candidate } from './types.js';
 
 export const ENOUGH = 3;
 const LEVELS: Level[] = ['beginner', 'intermediate', 'advanced'];
-const MUSCLES: Record<Answers['focus'][number], string[]> = {
-  chest: ['Chest'],
-  back: ['Lats', 'Upper Back', 'Lower Back', 'Traps'],
-  shoulders: ['Front Delts', 'Side Delts', 'Rear Delts'],
-  arms: ['Biceps', 'Triceps', 'Forearms'],
-  core: ['Core', 'Obliques'],
-  legs: ['Quads', 'Hamstrings', 'Calves', 'Adductors', 'Abductors', 'Hip Flexors', 'Tibialis'],
-  glutes: ['Glutes'],
-};
 const WEIGHTS = ['dumbbell', 'kettlebell', 'barbell', 'ez_bar'];
 
 /** The confirmed machine an exercise can be done on. */
@@ -26,15 +17,25 @@ function machineFor(exercise: Exercise, confirmed: string[]) {
 const works = (exercise: Exercise, muscles: string[], least: number) =>
   exercise.muscles.some(m => m.share >= least && muscles.includes(m.name));
 
+/** Bodyweight exercises for the whole body, or the parts that were asked for, to fill the time that the machines leave. */
+export function fillers(all: Exercise[], found: Candidate[], answers: Answers): Candidate[] {
+  const wanted = (answers.focus.length ? answers.focus : FOCUS).flatMap(part => MUSCLES[part]);
+  return all
+    .filter(e => e.bodyweight && !found.some(c => c.exercise.id === e.id) && isAllowed(e, answers) && works(e, wanted, 0.8))
+    .map(exercise => ({ exercise, machine: null, added: 'bodyweight' }));
+}
+
+function isAllowed(exercise: Exercise, answers: Answers) {
+  if (LEVELS.indexOf(exercise.level) > LEVELS.indexOf(answers.level)) return false;
+  if (!answers.injuries.length) return true;
+  // Nobody has looked at this one, so it is not shown to a person with an injury.
+  if (!exercise.avoid_if) return false;
+  return !exercise.avoid_if.some(part => (answers.injuries as string[]).includes(part));
+}
+
 /** Plain rules, no AI: what this person may do with these machines. */
 export function findCandidates(all: Exercise[], confirmed: string[], answers: Answers): Candidate[] {
-  const allowed = (exercise: Exercise) => {
-    if (LEVELS.indexOf(exercise.level) > LEVELS.indexOf(answers.level)) return false;
-    if (!answers.injuries.length) return true;
-    // Nobody has looked at this one, so it is not shown to a person with an injury.
-    if (!exercise.avoid_if) return false;
-    return !exercise.avoid_if.some(part => (answers.injuries as string[]).includes(part));
-  };
+  const allowed = (exercise: Exercise) => isAllowed(exercise, answers);
   const onMachines = all.flatMap(exercise => {
     const machine = machineFor(exercise, confirmed);
     return machine ? [{ exercise, machine }] : [];
@@ -48,7 +49,9 @@ export function findCandidates(all: Exercise[], confirmed: string[], answers: An
     if (!found.some(c => c.exercise.id === exercise.id)) found.push({ exercise, machine, added });
   };
   for (const { exercise, machine } of onMachines) {
-    if (allowed(exercise) && works(exercise, wanted, 0.8)) add(exercise, machine, null);
+    // Losing fat needs cardio, whatever part of the body was asked for.
+    const cardio = exercise.measure === 'minutes' && answers.goal === 'lose_fat';
+    if (allowed(exercise) && (cardio || works(exercise, wanted, 0.8))) add(exercise, machine, null);
   }
   if (found.length < ENOUGH) {
     for (const { exercise, machine } of onMachines) {

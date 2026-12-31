@@ -30,7 +30,15 @@ export function useMachines() {
   }, [multiKey]);
   const ticked = multi ? stations?.ticked ?? null : null;
 
+  /** Takes a machine out of the photos that show it next to another one. */
+  const forget = (machine: string) => {
+    for (const [id, result] of Object.entries(results))
+      if ('machine' in result && result.also?.includes(machine))
+        setResult(id, { ...result, also: result.also.filter(one => one !== machine) });
+  };
   const choose = (row: MachineRow, machine: Machine) => {
+    forget(row.key);
+    if (row.seenIn && !extra.includes(row.key)) return setExtra([...extra, machine]);
     for (const photo of row.photos) setResult(photo.id, { state: 'chosen', machine });
     if (!row.photos.length) setExtra(extra.map(m => (m === row.key ? machine : m)));
     else if (extra.includes(row.key)) setExtra(extra.filter(m => m !== row.key));
@@ -76,6 +84,7 @@ export function useMachines() {
     },
     choose,
     remove: (row: MachineRow) => {
+      forget(row.key);
       removePhotos(row.photos.map(photo => photo.id));
       setExtra(extra.filter(machine => machine !== row.key));
     },

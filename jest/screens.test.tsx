@@ -162,6 +162,25 @@ test('Machines: change, add by hand and remove', async () => {
   expect(text()).toContain('No machines');
 });
 
+test('Machines: what else is in a photo can be removed or changed on its own', async () => {
+  jest
+    .spyOn(api, 'detect')
+    .mockResolvedValue({ status: 'sure', machine: 'dumbbell', also: ['kettlebell', 'barbell', 'hoverboard'] });
+  useSession.getState().addPhotos([photo('a')]);
+  await show(<MachinesScreen />);
+  expect(text()).toContain('Also in this photo');
+  expect(useSession.getState().results.a).toMatchObject({ also: ['kettlebell', 'barbell'] });
+  await press('Remove Kettlebell');
+  expect(useSession.getState().results.a).toEqual({ state: 'sure', machine: 'dumbbell', also: ['barbell'] });
+  await press('Change Barbell');
+  await type('Search machines', 'ellip');
+  await press('Elliptical');
+  expect(useSession.getState().results.a).toEqual({ state: 'sure', machine: 'dumbbell', also: [] });
+  expect(useSession.getState().extra).toEqual(['elliptical']);
+  await press('Remove Dumbbells');
+  expect(useSession.getState().photos).toEqual([]);
+});
+
 test('Machines: a multi-gym needs at least one station, and the user can change them', async () => {
   jest.spyOn(api, 'detect').mockResolvedValue({ status: 'sure', machine: 'multi_gym' });
   let answer!: (found: { stations: string[] }) => void;

@@ -4,7 +4,7 @@ import sharp from 'sharp';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DetectionService } from '../src/detection/detection.service.js';
 import { BadPhoto, cleanPhoto } from '../src/detection/photo.js';
-import { readQuestions, readStations } from '../src/exercises.js';
+import { readAlso, readQuestions, readStations } from '../src/exercises.js';
 import { GeminiError, type Decision, type Gemini, type SecondLook } from '../src/gemini/gemini.js';
 import { RealGemini } from '../src/gemini/real-gemini.js';
 import { root } from '../src/paths.js';
@@ -82,6 +82,33 @@ describe('which answer is accepted', () => {
     );
     expect(await service().identify(photo, gemini)).toMatchObject({ status: 'unsure', guesses: ['stepmill', 'bench'] });
     expect(calls.lookAgain).toBe(1);
+  });
+
+  it('asks when "other" comes first, even if the second model names a possible machine', async () => {
+    const { gemini } = stub(
+      { choice: 'other', probabilities: { other: 0.39, functional_trainer: 0.24, multi_gym: 0.11 } },
+      { machine: 'functional_trainer', guesses: [] },
+    );
+    expect(await service().identify(photo, gemini)).toMatchObject({
+      status: 'unsure',
+      guesses: ['functional_trainer', 'multi_gym'],
+    });
+  });
+
+  it('adds what else is in the photo, but only what fits the machine and is clear', async () => {
+    const pairs = [
+      { with: ['dumbbell'], add: 'kettlebell', seen: '' },
+      { with: ['dumbbell'], add: 'barbell', seen: '' },
+      { with: ['squat_rack'], add: 'pull_up_bar', seen: '' },
+    ];
+    const { gemini } = stub({ choice: 'dumbbell', probabilities: { dumbbell: 0.9 }, also: [0.6, 0.59, 1] });
+    expect(await new DetectionService(labels, [], pairs).identify(photo, gemini)).toEqual({
+      status: 'sure',
+      machine: 'dumbbell',
+      also: ['kettlebell'],
+      scores: { dumbbell: 0.9, '+kettlebell': 0.6, '+barbell': 0.59 },
+    });
+    for (const { with: seen, add } of readAlso()) expect(labels).toEqual(expect.arrayContaining([...seen, add]));
   });
 
   it('gives the top three when still not sure', async () => {
@@ -181,6 +208,20 @@ describe('requests to Gemini', () => {
       input: [{ type: 'image', data: 'eA==', mime_type: 'image/jpeg' }],
       questions,
     });
+  });
+
+  it('asks for more machines in the same request, and lives without an answer to that', async () => {
+    const sent: string[] = [];
+    const answers = { ...good.answers, also_0: { type: 'noul', noul: 0.8 } };
+    const fake = (async (_: string, init: RequestInit) => {
+      sent.push(init.body as string);
+      return new Response(JSON.stringify({ answers }));
+    }) as unknown as typeof fetch;
+    const also = readAlso().slice(0, 2);
+    const gemini = new RealGemini({ key: 'test-key', questions, labels, also, fetch: fake });
+    expect(await gemini.decide(Buffer.from('x'))).toMatchObject({ choice: 'bench', also: [0.8, 0] });
+    expect(sent).toHaveLength(1);
+    expect(Object.keys(JSON.parse(sent[0]!).questions)).toEqual(['machine', 'also_0', 'also_1']);
   });
 
   it('asks one yes or no question for each station, with the photo only once', async () => {

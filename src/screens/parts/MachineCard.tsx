@@ -18,12 +18,13 @@ interface Props {
 
 export function MachineCard({ row, stations, onStation, onPick, onChange, onRemove, onRetry }: Props) {
   const { result, photos } = row;
+  const picture = photos[0] ?? row.seenIn;
   const name = 'machine' in result ? machineName(result.machine) : 'this photo';
   return (
     <Card strip={result.state === 'unsure' ? 'warning' : result.state === 'failed' ? 'error' : undefined}>
       <View style={styles.head}>
-        {photos[0] ? (
-          <Image source={{ uri: photos[0].uri }} style={styles.thumb} accessibilityLabel={`Photo of ${name}`} />
+        {picture ? (
+          <Image source={{ uri: picture.uri }} style={styles.thumb} accessibilityLabel={`Photo of ${name}`} />
         ) : (
           <View style={styles.thumb}>
             <Icon name="dumbbell" color="primary" />
@@ -45,6 +46,11 @@ export function MachineCard({ row, stations, onStation, onPick, onChange, onRemo
                 <Badge text="Sure" tone="success" icon="check" />
               ) : (
                 <Badge text="Chosen by you" tone="primary" icon="account-check-outline" />
+              )}
+              {row.seenIn && (
+                <Txt variant="caption" color="textSecondary">
+                  Also in this photo
+                </Txt>
               )}
               {photos.length > 1 && (
                 <Txt variant="caption" color="textSecondary">

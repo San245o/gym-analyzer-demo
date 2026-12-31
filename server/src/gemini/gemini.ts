@@ -4,6 +4,8 @@ import type { Answers, PlanCandidate } from '../workout/types.js';
 export interface Decision {
   choice: string;
   probabilities: Record<string, number>;
+  /** How likely each entry of also.json is, from 0 to 1, in the same order. Missing means nobody asked. */
+  also?: number[];
 }
 
 export interface SecondLook {

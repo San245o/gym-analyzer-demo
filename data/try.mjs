@@ -1,6 +1,6 @@
 /**
  * Does what the app does with every photo in a folder, photos/ if none is given, through the running server, and compares
- * the answers with expected.json in that folder ({ "file.jpg": "machine_label" }). Then it asks for one
+ * the answers with expected.json in that folder ({ "file.jpg": "machine_label" }, or a list when several answers are fine). Then it asks for one
  * workout with the machines found.
  *
  *   node data/try.mjs <access code> [folder] [server address]
@@ -25,30 +25,36 @@ async function look(file) {
 }
 
 function judge({ file, answer }) {
-  const right = expected[file];
+  const right = expected[file] && [expected[file]].flat();
   if (answer.error) return `ERROR ${answer.error}`;
   if (!right) return '?';
-  if (answer.status === 'sure') return answer.machine === right ? 'right' : 'WRONG and sure';
-  const place = answer.guesses.indexOf(right);
+  if (answer.status === 'sure') return right.includes(answer.machine) ? 'right' : 'WRONG and sure';
+  const place = answer.guesses.findIndex(guess => right.includes(guess));
   return place < 0 ? 'missed' : `guess ${place + 1}`;
 }
 
-const results = [];
-const queue = [...files];
-await Promise.all(
-  Array.from({ length: 4 }, async () => {
-    for (let file = queue.shift(); file; file = queue.shift()) results.push(await look(file));
+// The free tier of Gemini takes about 12 photos a minute, with the second looks, so more than a dozen are sent slowly.
+const pause = files.length > 12 ? 5000 : 0;
+const results = await Promise.all(
+  files.map(async (file, i) => {
+    await new Promise(resolve => setTimeout(resolve, pause ? i * pause : Math.floor(i / 4) * 1500));
+    return look(file);
   }),
 );
 results.sort((a, b) => a.file.localeCompare(b.file));
 for (const result of results) {
   const { answer, seconds, file } = result;
   const scores = Object.entries(answer.scores ?? {}).map(([label, share]) => `${label} ${share}`);
-  const said = answer.status === 'sure' ? `sure: ${answer.machine}` : `unsure: ${(answer.guesses ?? []).join(', ')}`;
+  const said =
+    answer.status === 'sure'
+      ? `sure: ${[answer.machine, ...(answer.also ?? [])].join(' + ')}`
+      : `unsure: ${(answer.guesses ?? []).join(', ')}`;
   console.log(
-    `${judge(result).padEnd(15)} ${file.padEnd(26)} ${said}  [${scores.join(', ')}]  (${seconds.toFixed(1)} s, should be ${
-      expected[file] ?? '?'
-    })`,
+    `${judge(result).padEnd(15)} ${file.padEnd(26)} ${said}  [${scores.join(', ')}]  (${seconds.toFixed(1)} s, should be ${[
+      expected[file] ?? '?',
+    ]
+      .flat()
+      .join(' or ')})`,
   );
 }
 const count = pattern => results.filter(r => pattern.test(judge(r))).length;
@@ -57,7 +63,7 @@ console.log(
   `${count(/^missed/)} missed, ${count(/^WRONG/)} wrong and sure, ${count(/^ERROR/)} errors, ${count(/^\?/)} not judged`,
 );
 
-const machines = [...new Set(results.flatMap(r => expected[r.file] ?? r.answer.machine ?? []))];
+const machines = [...new Set(results.flatMap(r => [expected[r.file] ?? r.answer.machine ?? []].flat().slice(0, 1)))];
 if (machines.length) {
   const answers = { level: 'intermediate', goal: 'build_muscle', focus: [], minutes: 45, injuries: [] };
   const response = await fetch(`${server}/api/workout`, {

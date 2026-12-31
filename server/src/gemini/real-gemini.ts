@@ -1,5 +1,5 @@
 import { setTimeout as wait } from 'node:timers/promises';
-import type { Questions, Station } from '../exercises.js';
+import type { Also, Questions, Station } from '../exercises.js';
 import { simplePlan } from '../workout/simple-plan.js';
 import type { Answers, PlanCandidate } from '../workout/types.js';
 import { GeminiError, type Decision, type Gemini, type SecondLook } from './gemini.js';
@@ -14,10 +14,18 @@ const MODEL = 'gemini-3.5-flash-lite';
  */
 const LIMITS = { decide: 20_000, stations: 12_000, lookAgain: 10_000, plan: 15_000 };
 
+const HINTS: Partial<Record<Answers['goal'], string>> = {
+  get_stronger: 'For strength: compound exercises first, 3 to 6 reps with long rests, at the level of the person where possible.',
+  lose_fat: 'To lose fat: one exercise of kind "cardio" at the end if the list has one, short rests, 10 to 15 reps.',
+  general_fitness: 'For general fitness: one exercise of kind "cardio" at the end if the list has one.',
+};
+
 interface Options {
   key: string;
   questions: Questions;
   labels: string[];
+  /** Asked together with the machine: what else the photo shows. The photo counts only once. */
+  also?: Also[];
   fetch?: typeof fetch;
   /** Pause before the one retry. */
   pause?: number;
@@ -37,14 +45,32 @@ export class RealGemini implements Gemini {
   }
 
   async decide(jpeg: Buffer): Promise<Decision> {
+    const { also = [], questions } = this.options;
+    const extra = also.map(({ seen }, i) => [
+      `also_${i}`,
+      {
+        type: 'noul',
+        instructions: 'Look at the main subject of this photo and what belongs to it. Ignore other machines in the background.',
+        criteria: { true_description: seen, false_description: 'That is not clearly visible at the main subject.' },
+      },
+    ]);
     const body = await this.post('decisions', this.limits.decide, {
       model: 'gemini-decision-2',
       input: [photo(jpeg)],
-      questions: this.options.questions,
+      questions: { ...questions, ...Object.fromEntries(extra) },
     });
-    const machine = (body as { answers?: { machine?: Partial<Decision> } }).answers?.machine;
+    const answers = (body as { answers?: { machine?: Partial<Decision> } & Record<string, { noul?: unknown }> }).answers;
+    const machine = answers?.machine;
     if (typeof machine?.choice !== 'string' || typeof machine.probabilities !== 'object') throw new GeminiError('unreadable');
-    return { choice: machine.choice, probabilities: machine.probabilities };
+    const share = (i: number) => {
+      const noul = answers?.[`also_${i}`]?.noul;
+      return typeof noul === 'number' ? noul : 0;
+    };
+    return {
+      choice: machine.choice,
+      probabilities: machine.probabilities,
+      ...(also.length ? { also: also.map((_, i) => share(i)) } : {}),
+    };
   }
 
   /** One yes or no question for each station. The photo counts only once. */
@@ -111,6 +137,11 @@ export class RealGemini implements Gemini {
       `- The whole workout, with sets and rests, must fit into ${answers.minutes} minutes. Count about 40 seconds for a set of reps and one minute to change machines.`,
       `- Use the time: about ${simplePlan(candidates, answers).length} exercises fit.`,
       '- Use as many different machines from the list as the time allows, before a second exercise on the same one.',
+      answers.focus.length
+        ? '- Share the time evenly between the parts of the body in "focus".'
+        : '- Train the whole body: front of the legs, back, chest, back of the legs, shoulders, core, arms. Each once before a second one, and the back at least as often as the chest.',
+      '- Never two exercises that are nearly the same, such as two kinds of curls or push-ups.',
+      ...(HINTS[answers.goal] ? [`- ${HINTS[answers.goal]}`] : []),
       '- "amount" is counted in the "measure" of the exercise: reps for each set, seconds for each set, or minutes. With minutes, use 1 set.',
       '- Stay inside: sets 1 to 6, reps 3 to 30, seconds 10 to 90, minutes 3 to 45, rest_seconds 15 to 240.',
       '- "reason" is one short, simple sentence on why this exercise fits the person. No medical claims.',
