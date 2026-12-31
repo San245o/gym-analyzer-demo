@@ -2,9 +2,15 @@ import type { Gemini, SecondLook } from '../gemini/gemini.js';
 import { Limit } from './limit.js';
 import { cleanPhoto } from './photo.js';
 
-export const SURE_FROM = 0.8;
+/** From here on the Decisions API decides alone. People find it more annoying to be asked than to correct a machine. */
+export const DECIDES_FROM = 0.5;
+/** Below that, the second model may settle it, but only for a machine the first one thought possible too. */
+export const POSSIBLE_FROM = 0.15;
 
-export type Detection = { status: 'sure'; machine: string } | { status: 'unsure'; guesses: string[] };
+export type Detection = ({ status: 'sure'; machine: string } | { status: 'unsure'; guesses: string[] }) & {
+  /** What the Decisions API gave its best three, "other" included. For tests with real photos. */
+  scores: Record<string, number>;
+};
 
 export class DetectionService {
   private readonly limit = new Limit(4);
@@ -16,22 +22,24 @@ export class DetectionService {
     return this.limit.run(async () => {
       const jpeg = await cleanPhoto(photo);
       const { choice, probabilities } = await gemini.decide(jpeg);
-      if (this.known(choice) && (probabilities[choice] ?? 0) >= SURE_FROM) return { status: 'sure', machine: choice };
+      const best = Object.entries(probabilities).sort((a, b) => b[1] - a[1]);
+      const scores = Object.fromEntries(best.slice(0, 3).map(([label, share]) => [label, Math.round(share * 100) / 100]));
+      const share = (label: string) => probabilities[label] ?? 0;
+      if (this.known(choice) && share(choice) >= DECIDES_FROM) return { status: 'sure', machine: choice, scores };
 
-      const ranked = Object.entries(probabilities)
-        .filter(([label]) => this.known(label))
-        .sort((a, b) => b[1] - a[1])
-        .map(([label]) => label);
+      const ranked = best.map(([label]) => label).filter(label => this.known(label));
       let second: SecondLook;
       try {
         second = await gemini.lookAgain(jpeg);
       } catch {
         // The first answer still gives three guesses to pick from.
-        return { status: 'unsure', guesses: ranked.slice(0, 3) };
+        return { status: 'unsure', guesses: ranked.slice(0, 3), scores };
       }
-      // The second model names a machine even when it is only guessing, so a person has the last word.
+      if (this.known(second.machine) && (second.machine === choice || share(second.machine) >= POSSIBLE_FROM))
+        return { status: 'sure', machine: second.machine, scores };
+      // The two do not agree, so this one is tricky and a person has the last word.
       const guesses = [...new Set([second.machine, ...second.guesses, ...ranked])].filter(label => this.known(label));
-      return { status: 'unsure', guesses: guesses.slice(0, 3) };
+      return { status: 'unsure', guesses: guesses.slice(0, 3), scores };
     });
   }
 

@@ -47,19 +47,32 @@ describe('which answer is accepted', () => {
     expect(Object.keys(questions.machine.criteria).at(-1)).toBe('other');
   });
 
-  it('takes 0.80 or more', async () => {
-    const { gemini, calls } = stub({ choice: 'treadmill', probabilities: { treadmill: 0.8 } });
-    expect(await service().identify(photo, gemini)).toEqual({ status: 'sure', machine: 'treadmill' });
+  it('takes the first answer from 0.50 on, without asking anybody', async () => {
+    const { gemini, calls } = stub({ choice: 'treadmill', probabilities: { treadmill: 0.5, elliptical: 0.3, other: 0.2 } });
+    expect(await service().identify(photo, gemini)).toEqual({
+      status: 'sure',
+      machine: 'treadmill',
+      scores: { treadmill: 0.5, elliptical: 0.3, other: 0.2 },
+    });
     expect(calls.lookAgain).toBe(0);
   });
 
-  it('looks again below 0.80, and leaves the last word to the person', async () => {
-    const { gemini, calls } = stub(
-      { choice: 'treadmill', probabilities: { treadmill: 0.79 } },
-      { machine: 'elliptical', guesses: [] },
-    );
-    expect(await service().identify(photo, gemini)).toEqual({ status: 'unsure', guesses: ['elliptical', 'treadmill'] });
+  const torn = { choice: 'treadmill', probabilities: { treadmill: 0.45, elliptical: 0.2, bench: 0.1 } };
+  it.each([
+    ['the same machine', 'treadmill'],
+    ['one that the first model thought possible', 'elliptical'],
+  ])('below 0.50, takes the second answer for %s', async (_, machine) => {
+    const { gemini, calls } = stub(torn, { machine, guesses: [] });
+    expect(await service().identify(photo, gemini)).toMatchObject({ status: 'sure', machine });
     expect(calls.lookAgain).toBe(1);
+  });
+
+  it('asks the person only when the two do not agree', async () => {
+    const { gemini } = stub(torn, { machine: 'stepmill', guesses: [] });
+    expect(await service().identify(photo, gemini)).toMatchObject({
+      status: 'unsure',
+      guesses: ['stepmill', 'treadmill', 'elliptical'],
+    });
   });
 
   it('looks again for "other", however sure it is', async () => {
@@ -67,7 +80,7 @@ describe('which answer is accepted', () => {
       { choice: 'other', probabilities: { other: 0.99, bench: 0.01 } },
       { machine: 'not_sure', guesses: ['stepmill', 'made_up', 'stepmill'] },
     );
-    expect(await service().identify(photo, gemini)).toEqual({ status: 'unsure', guesses: ['stepmill', 'bench'] });
+    expect(await service().identify(photo, gemini)).toMatchObject({ status: 'unsure', guesses: ['stepmill', 'bench'] });
     expect(calls.lookAgain).toBe(1);
   });
 
@@ -76,17 +89,20 @@ describe('which answer is accepted', () => {
       { choice: 'barbell', probabilities: { barbell: 0.4, bench: 0.3, other: 0.2, dumbbell: 0.1 } },
       { machine: 'not_sure', guesses: [] },
     );
-    expect(await service().identify(photo, gemini)).toEqual({ status: 'unsure', guesses: ['barbell', 'bench', 'dumbbell'] });
+    expect(await service().identify(photo, gemini)).toMatchObject({
+      status: 'unsure',
+      guesses: ['barbell', 'bench', 'dumbbell'],
+    });
   });
 
   it('never returns a machine that is not in the list', async () => {
     const { gemini } = stub({ choice: 'flux', probabilities: { flux: 1 } }, { machine: 'flux', guesses: ['flux'] });
-    expect(await service().identify(photo, gemini)).toEqual({ status: 'unsure', guesses: [] });
+    expect(await service().identify(photo, gemini)).toMatchObject({ status: 'unsure', guesses: [] });
   });
 
   it('still gives guesses when the second model is down', async () => {
-    const { gemini } = stub({ choice: 'bench', probabilities: { bench: 0.6 } }, new GeminiError(503));
-    expect(await service().identify(photo, gemini)).toEqual({ status: 'unsure', guesses: ['bench'] });
+    const { gemini } = stub({ choice: 'bench', probabilities: { bench: 0.4 } }, new GeminiError(503));
+    expect(await service().identify(photo, gemini)).toMatchObject({ status: 'unsure', guesses: ['bench'] });
   });
 });
 
