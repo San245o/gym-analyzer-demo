@@ -84,12 +84,17 @@ describe('several photos', () => {
     let now = 0;
     let most = 0;
     let n = 0;
+    let four = () => {};
+    const fourAreHere = new Promise<void>(resolve => (four = resolve));
     const gemini: Gemini = {
       ...stub(new Error()).gemini,
       async decide() {
         const mine = n++;
         most = Math.max(most, ++now);
-        await new Promise(r => setTimeout(r, 20));
+        // The first ones wait for each other, however slow this PC is. Then a fifth would have time to show up.
+        if (now === 4) four();
+        await fourAreHere;
+        await new Promise(r => setTimeout(r, 50));
         now--;
         if (mine === 2) throw new GeminiError(500);
         return { choice: 'bench', probabilities: { bench: 1 } };

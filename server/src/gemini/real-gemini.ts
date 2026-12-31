@@ -1,4 +1,5 @@
 import { setTimeout as wait } from 'node:timers/promises';
+import { simplePlan } from '../workout/simple-plan.js';
 import type { Answers, PlanCandidate } from '../workout/types.js';
 import { GeminiError, type Decision, type Gemini, type SecondLook } from './gemini.js';
 
@@ -79,6 +80,8 @@ export class RealGemini implements Gemini {
       'Rules:',
       '- Use only ids from the list, each at most once. Never mention an exercise or machine that is not in the list.',
       `- The whole workout, with sets and rests, must fit into ${answers.minutes} minutes. Count about 40 seconds for a set of reps and one minute to change machines.`,
+      `- Use the time: about ${simplePlan(candidates, answers).length} exercises fit.`,
+      '- Use as many different machines from the list as the time allows, before a second exercise on the same one.',
       '- "amount" is counted in the "measure" of the exercise: reps for each set, seconds for each set, or minutes. With minutes, use 1 set.',
       '- Stay inside: sets 1 to 6, reps 3 to 30, seconds 10 to 90, minutes 3 to 45, rest_seconds 15 to 240.',
       '- "reason" is one short, simple sentence on why this exercise fits the person. No medical claims.',

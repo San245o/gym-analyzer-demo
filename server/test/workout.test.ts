@@ -133,7 +133,7 @@ describe('the answer of Gemini is checked', () => {
   const ids = ['lat-pulldown', 'wide-grip-lat-pulldown', 'narrow-pulldown', 'machine-pulldown'];
   const make = (exercises: unknown) => {
     const { gemini, seen } = planning(() => ({ exercises }));
-    return service.create(['lat_pulldown_machine'], answers(), gemini).then(w => ({ workout: ok(w), seen }));
+    return service.create(['lat_pulldown_machine'], answers({ minutes: 20 }), gemini).then(w => ({ workout: ok(w), seen }));
   };
 
   it('keeps a good plan in its order, with names from our own data', async () => {
@@ -188,6 +188,31 @@ describe('the answer of Gemini is checked', () => {
       throw new Error('down');
     });
     expect(ok(await service.create(['lat_pulldown_machine'], answers(), gemini)).source).toBe('simple');
+  });
+
+  it('fills the time when Gemini stops early, with machines it left out first', async () => {
+    const machines = ['leg_press_machine', 'hack_squat_machine', 'chest_press_machine', 'exercise_bike', 'bench_press'];
+    let first: string[] = [];
+    const { gemini } = planning(list => {
+      const cardio = list.find(c => c.measure === 'minutes')!;
+      first = [
+        ...list
+          .filter(c => c.machine === 'leg_press_machine')
+          .slice(0, 2)
+          .map(c => c.id),
+        cardio.id,
+      ];
+      return { exercises: first.map(id => line(id, id === cardio.id ? { sets: 1, amount: 6 } : {})) };
+    });
+    const { exercises, minutes, source } = ok(await service.create(machines, answers({ minutes: 45 }), gemini));
+    const given = exercises.map(e => e.id);
+    expect(source).toBe('gemini');
+    expect(given.slice(0, 2)).toEqual(first.slice(0, 2));
+    expect(given.at(-1)).toBe(first[2]);
+    expect(new Set(given).size).toBe(given.length);
+    expect(new Set(exercises.map(e => e.machine))).toEqual(new Set(machines));
+    expect(minutes).toBeGreaterThan(37);
+    expect(minutes).toBeLessThanOrEqual(45);
   });
 
   it('never goes far over the time', async () => {

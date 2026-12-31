@@ -32,6 +32,8 @@ export class WorkoutService {
     if (plan.length < least) {
       plan = simplePlan(list, answers);
       source = 'simple';
+    } else {
+      plan = fillUp(plan, list, answers);
     }
     if (!plan.length) return { status: 'nothing_safe' };
     return {
@@ -46,6 +48,13 @@ export class WorkoutService {
       }),
     };
   }
+}
+
+/** Gemini often stops early. Uses the time that is left, and keeps cardio at the end if it was there. */
+function fillUp(plan: PlanItem[], list: PlanCandidate[], answers: Answers): PlanItem[] {
+  const cardio = (item?: PlanItem) => list.find(c => c.id === item?.id)?.measure === 'minutes';
+  const end = cardio(plan.at(-1)) ? plan.length - 1 : plan.length;
+  return [...plan.slice(0, end), ...simplePlan(list, answers, plan), ...plan.slice(end)];
 }
 
 const find = (candidates: Candidate[], id: string) => candidates.find(c => c.exercise.id === id)!;

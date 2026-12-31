@@ -31,13 +31,22 @@ function dose(candidate: PlanCandidate, answers: Answers): Dose {
   return { ...base, sets, amount: answers.level === 'beginner' ? Math.max(8, base.amount) : base.amount };
 }
 
-/** A sound plan without AI: new muscles and new machines first, big muscles before small ones. */
-export function simplePlan(candidates: PlanCandidate[], answers: Answers): PlanItem[] {
-  const left = [...candidates];
+/**
+ * A sound plan without AI: new muscles and new machines first, big muscles before small ones.
+ * With `start`, the start of a plan, it returns what still fits into the time after it.
+ */
+export function simplePlan(candidates: PlanCandidate[], answers: Answers, start: PlanItem[] = []): PlanItem[] {
+  const left = candidates.filter(c => !start.some(item => item.id === c.id));
   const picked: { candidate: PlanCandidate; item: PlanItem }[] = [];
   const seen = new Map<string, number>();
   const count = (key: string) => seen.get(key) ?? 0;
   let time = answers.minutes * 60;
+  const spend = (candidate: PlanCandidate, size: Dose) => {
+    time -= duration(size, candidate.measure);
+    for (const key of [candidate.muscles[0]!, candidate.machine, ...(candidate.measure === 'minutes' ? ['cardio'] : [])])
+      seen.set(key, count(key) + 1);
+  };
+  for (const item of start) spend(candidates.find(c => c.id === item.id)!, item);
   while (left.length) {
     const cost = (c: PlanCandidate) =>
       3 * count(c.muscles[0]!) +
@@ -47,14 +56,11 @@ export function simplePlan(candidates: PlanCandidate[], answers: Answers): PlanI
     const best = left.reduce((a, b) => (cost(b) < cost(a) ? b : a));
     left.splice(left.indexOf(best), 1);
     const size = dose(best, answers);
-    const needs = duration(size, best.measure);
-    if (needs > time) {
-      if (picked.length) break;
+    if (duration(size, best.measure) > time) {
+      if (picked.length + start.length) break;
       continue;
     }
-    time -= needs;
-    for (const key of [best.muscles[0]!, best.machine, ...(best.measure === 'minutes' ? ['cardio'] : [])])
-      seen.set(key, count(key) + 1);
+    spend(best, size);
     const reason =
       best.measure === 'minutes'
         ? 'Easy steady work that trains your heart and lungs.'
