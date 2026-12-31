@@ -1,0 +1,49 @@
+import { existsSync } from 'node:fs';
+import { networkInterfaces } from 'node:os';
+import { join } from 'node:path';
+import { createApp } from './app.js';
+import { readExercises, readQuestions } from './exercises.js';
+import { FakeGemini } from './gemini/fake-gemini.js';
+import { RealGemini } from './gemini/real-gemini.js';
+import { newAccessCode } from './http/access.guard.js';
+import { playerFolder, threeDFolder } from './paths.js';
+
+/** Addresses in the home network, Wi-Fi first. Virtual adapters are left out. */
+function addresses() {
+  return Object.entries(networkInterfaces())
+    .filter(([name]) => !/vethernet|wsl|vmware|virtualbox|docker|hyper-v|loopback|tailscale|vpn/i.test(name))
+    .sort(([a], [b]) => Number(/wi-?fi|wlan|wireless/i.test(b)) - Number(/wi-?fi|wlan|wireless/i.test(a)))
+    .flatMap(([, list]) => list ?? [])
+    .filter(one => one.family === 'IPv4' && !one.internal && !one.address.startsWith('169.254.'))
+    .map(one => one.address);
+}
+
+const port = Number(process.env.PORT) || 4000;
+const key = process.env.GEMINI_API_KEY?.trim();
+const code = newAccessCode();
+const { questions, labels } = readQuestions();
+const threeD = threeDFolder();
+const player = existsSync(join(playerFolder, 'index.html')) ? playerFolder : null;
+
+const app = await createApp({
+  code,
+  labels,
+  exercises: readExercises(),
+  geminis: { real: key ? new RealGemini({ key, questions, labels }) : null, fake: new FakeGemini() },
+  player,
+  threeD,
+});
+await app.listen(port, '0.0.0.0');
+
+const [first = 'no network found', ...others] = addresses();
+console.log(`
+  Gym Analyzer Demo server
+
+  Server address   http://${first}:${port}${others.length ? `   (or ${others.join(', ')})` : ''}
+  Access code      ${code}
+  Gemini           ${key ? 'key found' : 'no key: only demo mode works'}
+  3D files         ${threeD ? 'found' : 'NOT FOUND: text only (see README)'}
+  3D page          ${player ? 'ready' : 'NOT BUILT: run  yarn player:build'}
+
+  Type the address and the code into Settings in the app. The code changes at every start.
+`);

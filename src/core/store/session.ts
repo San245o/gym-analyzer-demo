@@ -1,0 +1,68 @@
+import { create } from 'zustand';
+import type { ErrorKind } from '@core/api/errors';
+import type { Machine } from '@core/machines';
+
+export const MAX_PHOTOS = 8;
+
+export interface Photo {
+  id: string;
+  uri: string;
+  type: string;
+}
+
+export type Result =
+  | { state: 'waiting' }
+  | { state: 'sure' | 'chosen'; machine: Machine }
+  | { state: 'unsure'; guesses: Machine[] }
+  | { state: 'failed'; error: ErrorKind };
+
+export interface Answers {
+  level: 'beginner' | 'intermediate' | 'advanced' | null;
+  goal: 'build_muscle' | 'get_stronger' | 'lose_fat' | 'general_fitness' | null;
+  focus: string[];
+  minutes: number | null;
+  injuries: string[];
+  body: 'male' | 'female';
+}
+
+interface Debug {
+  detection?: number;
+  workout?: number;
+  load3d?: number;
+  fps?: number;
+}
+
+interface Session {
+  photos: Photo[];
+  results: Record<string, Result>;
+  /** Machines added by hand, without a photo. */
+  extra: Machine[];
+  answers: Answers;
+  debug: Debug;
+  addPhotos: (photos: Photo[]) => void;
+  removePhotos: (ids: string[]) => void;
+  setResult: (id: string, result: Result) => void;
+  setExtra: (extra: Machine[]) => void;
+  answer: (change: Partial<Answers>) => void;
+  measure: (change: Debug) => void;
+}
+
+/** One visit. Nothing in here is written to the phone's storage. */
+export const useSession = create<Session>()(set => ({
+  photos: [],
+  results: {},
+  extra: [],
+  answers: { level: null, goal: null, focus: [], minutes: null, injuries: [], body: 'male' },
+  debug: {},
+  addPhotos: photos => set(s => ({ photos: [...s.photos, ...photos].slice(0, MAX_PHOTOS) })),
+  removePhotos: ids =>
+    set(s => ({
+      photos: s.photos.filter(photo => !ids.includes(photo.id)),
+      results: Object.fromEntries(Object.entries(s.results).filter(([id]) => !ids.includes(id))),
+    })),
+  // A late answer for a photo that is gone is dropped.
+  setResult: (id, result) => set(s => (s.photos.some(p => p.id === id) ? { results: { ...s.results, [id]: result } } : s)),
+  setExtra: extra => set({ extra: [...new Set(extra)] }),
+  answer: change => set(s => ({ answers: { ...s.answers, ...change } })),
+  measure: change => set(s => ({ debug: { ...s.debug, ...change } })),
+}));

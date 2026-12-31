@@ -1,0 +1,92 @@
+/**
+ * Builds data/exercises.json. Run again at any time: yarn data:build
+ *
+ *   --csv <file>   take a new machine list and keep a copy in data/source
+ *   --refresh      download the MoveKit levels again
+ */
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { files, libraryFolder } from './paths.mjs';
+import { readRows } from './csv.mjs';
+import { guessAvoid, guessLevel, LEVELS, measure } from './rules.mjs';
+
+const MOVEKIT = 'https://raw.githubusercontent.com/movekit-dev/exercise-database/HEAD/data/exercises.json';
+const args = process.argv.slice(2);
+const json = path => JSON.parse(readFileSync(path, 'utf8'));
+const key = text => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+const at = args.indexOf('--csv');
+if (at >= 0) {
+  const from = resolve(args[at + 1]);
+  if (from !== files.csv) copyFileSync(from, files.csv);
+}
+
+/** Only names and difficulty are kept. No MoveKit pictures or videos are used. */
+async function levels() {
+  if (args.includes('--refresh') || !existsSync(files.levels)) {
+    const response = await fetch(MOVEKIT);
+    if (!response.ok) throw new Error(`MoveKit answered ${response.status}`);
+    const { exercises } = await response.json();
+    const kept = exercises.map(e => ({ name: e.name, aliases: e.aliases ?? [], difficulty: e.difficulty }));
+    writeFileSync(
+      files.levels,
+      `{"credit":"MoveKit exercise database, CC BY 4.0, https://github.com/movekit-dev/exercise-database",\n"exercises":[\n${kept
+        .map(e => JSON.stringify(e))
+        .join(',\n')}\n]}\n`,
+    );
+  }
+  const map = new Map();
+  const { exercises } = json(files.levels);
+  for (const e of exercises) map.set(key(e.name), e.difficulty);
+  for (const e of exercises) for (const alias of e.aliases) if (!map.has(key(alias))) map.set(key(alias), e.difficulty);
+  return map;
+}
+
+const known = await levels();
+const reviewed = json(files.reviewed);
+const catalog = new Map(json(join(libraryFolder(), 'data', 'catalog.json')).map(e => [e.id, e]));
+const machines = new Map();
+const unsure = new Set();
+for (const row of readRows(files.csv)) {
+  if (!row.animation_id) continue;
+  machines.set(row.animation_id, [...(machines.get(row.animation_id) ?? []), row.machine]);
+  if (row.needs_check) unsure.add(row.animation_id);
+}
+const bodyweight = new Set(json(files.bodyweight));
+
+const missing = [];
+const exercises = [];
+for (const id of new Set([...machines.keys(), ...bodyweight])) {
+  const entry = catalog.get(id);
+  if (!entry) {
+    missing.push(id);
+    continue;
+  }
+  const review = reviewed[id] ?? {};
+  const matched = known.get(key(entry.name));
+  exercises.push({
+    id,
+    name: entry.name,
+    machines: machines.get(id) ?? [],
+    bodyweight: bodyweight.has(id),
+    muscles: entry.muscles.map(({ name, share }) => ({ name, share })),
+    mistakes: entry.mistakes.map(({ id: mistake, label, region }) => ({ id: mistake, label, region })),
+    measure: measure(entry, bodyweight.has(id)),
+    level: review.level ?? (LEVELS.includes(matched) ? matched : guessLevel(entry)),
+    level_source: review.level ? 'trainer' : LEVELS.includes(matched) ? 'movekit' : 'guess',
+    avoid_if: review.avoid_if ?? guessAvoid(entry),
+    avoid_if_status: review.avoid_if ? 'reviewed' : 'needs trainer review',
+    ...(unsure.has(id) ? { machine_match: 'needs check' } : {}),
+  });
+}
+if (missing.length) {
+  console.error(`Not in the TalkToFit catalog:\n  ${missing.join('\n  ')}`);
+  process.exit(1);
+}
+writeFileSync(files.out, `[\n${exercises.map(e => JSON.stringify(e)).join(',\n')}\n]\n`);
+
+const guessed = exercises.filter(e => e.level_source === 'guess');
+console.log(
+  `${exercises.length} exercises written, ${exercises.filter(e => !e.machines.length).length} of them bodyweight only.`,
+);
+console.log(`${guessed.length} levels are guesses: ${guessed.map(e => `${e.name} (${e.level})`).join(', ')}`);

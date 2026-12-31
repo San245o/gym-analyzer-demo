@@ -1,0 +1,42 @@
+import { z } from 'zod';
+import { machines } from '@core/machines';
+
+const machine = z.enum(machines as [string, ...string[]]);
+
+export const statusSchema = z.object({ ok: z.literal(true), hasKey: z.boolean() });
+
+export const detectionSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('sure'), machine }),
+  z.object({ status: z.literal('unsure'), guesses: z.array(machine).max(3) }),
+]);
+
+export const exerciseSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  machine: machine.nullable(),
+  added: z.enum(['other_machine', 'bodyweight']).nullable(),
+  measure: z.enum(['reps', 'seconds', 'minutes']),
+  sets: z.number(),
+  amount: z.number(),
+  restSeconds: z.number(),
+  reason: z.string(),
+  muscles: z.array(z.object({ name: z.string(), share: z.number() })),
+  mistakes: z.array(z.object({ id: z.string(), label: z.string(), region: z.string() })),
+});
+
+export const workoutSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('doctor') }),
+  z.object({ status: z.literal('nothing_safe') }),
+  z.object({
+    status: z.literal('ok'),
+    source: z.enum(['gemini', 'simple']),
+    short: z.boolean(),
+    minutes: z.number(),
+    exercises: z.array(exerciseSchema).min(1),
+  }),
+]);
+
+export const firstGuessSchema = z.object({ id: z.string().nullable() });
+
+export type WorkoutExercise = z.infer<typeof exerciseSchema>;
+export type Workout = z.infer<typeof workoutSchema>;

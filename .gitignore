@@ -1,0 +1,22 @@
+node_modules/
+dist/
+build/
+.gradle/
+.cxx/
+.kotlin/
+.idea/
+*.iml
+local.properties
+*.hprof
+.DS_Store
+*.log
+.metro-health-check*
+coverage/
+
+# Never commit: secrets, photos, the 300 MB TalkToFit data, built APKs
+.env*
+*.keystore
+!android/app/debug.keystore
+/apk/
+/photos/
+/.talktofit/

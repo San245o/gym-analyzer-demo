@@ -1,0 +1,175 @@
+import sharp from 'sharp';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { DetectionService } from '../src/detection/detection.service.js';
+import { BadPhoto, cleanPhoto } from '../src/detection/photo.js';
+import { readQuestions } from '../src/exercises.js';
+import { GeminiError, type Decision, type Gemini, type SecondLook } from '../src/gemini/gemini.js';
+import { RealGemini } from '../src/gemini/real-gemini.js';
+
+const { labels, questions } = readQuestions();
+let photo: Buffer;
+beforeAll(async () => {
+  photo = await sharp({ create: { width: 1600, height: 1200, channels: 3, background: 'teal' } })
+    .withExif({ IFD0: { Make: 'SecretCam' }, IFD3: { GPSLatitude: '17/1 23/1 0/1', GPSLatitudeRef: 'N' } })
+    .jpeg()
+    .toBuffer();
+});
+
+const stub = (first: Decision | Error, second: SecondLook | Error = new Error('not expected')) => {
+  const calls = { decide: 0, lookAgain: 0 };
+  const give = <T>(value: T | Error) => (value instanceof Error ? Promise.reject(value) : Promise.resolve(value));
+  const gemini: Gemini = {
+    decide: () => {
+      calls.decide++;
+      return give(first);
+    },
+    lookAgain: () => {
+      calls.lookAgain++;
+      return give(second);
+    },
+    plan: () => Promise.reject(new Error('not expected')),
+  };
+  return { gemini, calls };
+};
+const service = () => new DetectionService(labels);
+
+describe('which answer is accepted', () => {
+  it('has 41 machines without "other"', () => expect(labels).toHaveLength(41));
+
+  it('takes 0.80 or more', async () => {
+    const { gemini, calls } = stub({ choice: 'treadmill', probabilities: { treadmill: 0.8 } });
+    expect(await service().identify(photo, gemini)).toEqual({ status: 'sure', machine: 'treadmill' });
+    expect(calls.lookAgain).toBe(0);
+  });
+
+  it('looks again below 0.80', async () => {
+    const { gemini, calls } = stub(
+      { choice: 'treadmill', probabilities: { treadmill: 0.79 } },
+      { machine: 'elliptical', guesses: [] },
+    );
+    expect(await service().identify(photo, gemini)).toEqual({ status: 'sure', machine: 'elliptical' });
+    expect(calls.lookAgain).toBe(1);
+  });
+
+  it('looks again for "other", however sure it is', async () => {
+    const { gemini, calls } = stub(
+      { choice: 'other', probabilities: { other: 0.99, bench: 0.01 } },
+      { machine: 'not_sure', guesses: ['stepmill', 'made_up', 'stepmill'] },
+    );
+    expect(await service().identify(photo, gemini)).toEqual({ status: 'unsure', guesses: ['stepmill', 'bench'] });
+    expect(calls.lookAgain).toBe(1);
+  });
+
+  it('gives the top three when still not sure', async () => {
+    const { gemini } = stub(
+      { choice: 'barbell', probabilities: { barbell: 0.4, bench: 0.3, other: 0.2, dumbbell: 0.1 } },
+      { machine: 'not_sure', guesses: [] },
+    );
+    expect(await service().identify(photo, gemini)).toEqual({ status: 'unsure', guesses: ['barbell', 'bench', 'dumbbell'] });
+  });
+
+  it('never returns a machine that is not in the list', async () => {
+    const { gemini } = stub({ choice: 'flux', probabilities: { flux: 1 } }, { machine: 'flux', guesses: ['flux'] });
+    expect(await service().identify(photo, gemini)).toEqual({ status: 'unsure', guesses: [] });
+  });
+
+  it('still gives guesses when the second model is down', async () => {
+    const { gemini } = stub({ choice: 'bench', probabilities: { bench: 0.6 } }, new GeminiError(503));
+    expect(await service().identify(photo, gemini)).toEqual({ status: 'unsure', guesses: ['bench'] });
+  });
+});
+
+describe('several photos', () => {
+  it('works on four at once, and one failed photo does not stop the others', async () => {
+    let now = 0;
+    let most = 0;
+    let n = 0;
+    const gemini: Gemini = {
+      ...stub(new Error()).gemini,
+      async decide() {
+        const mine = n++;
+        most = Math.max(most, ++now);
+        await new Promise(r => setTimeout(r, 20));
+        now--;
+        if (mine === 2) throw new GeminiError(500);
+        return { choice: 'bench', probabilities: { bench: 1 } };
+      },
+    };
+    const one = service();
+    const results = await Promise.allSettled(Array.from({ length: 8 }, () => one.identify(photo, gemini)));
+    expect(most).toBe(4);
+    expect(results.filter(r => r.status === 'rejected')).toHaveLength(1);
+  });
+});
+
+describe('photos', () => {
+  it('shrinks to 1024 px and removes all metadata', async () => {
+    expect((await sharp(photo).metadata()).exif).toBeDefined();
+    const clean = await cleanPhoto(photo);
+    const meta = await sharp(clean).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(['jpeg', 1024, 768]);
+    expect(meta.exif ?? meta.xmp ?? meta.iptc).toBeUndefined();
+    expect(clean.includes('SecretCam')).toBe(false);
+  });
+
+  it('refuses what is not a photo', async () => {
+    await expect(cleanPhoto(Buffer.from('hello'))).rejects.toBeInstanceOf(BadPhoto);
+    await expect(
+      cleanPhoto(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>')),
+    ).rejects.toBeInstanceOf(BadPhoto);
+    await expect(cleanPhoto(Buffer.alloc(9 * 1024 * 1024))).rejects.toBeInstanceOf(BadPhoto);
+  });
+});
+
+describe('requests to Gemini', () => {
+  const good = { answers: { machine: { type: 'choice', choice: 'bench', probabilities: { bench: 1 }, confidence: 1 } } };
+  const client = (...answers: [number, unknown][]) => {
+    const sent: { url: string; init: RequestInit }[] = [];
+    const fake = (async (url: string, init: RequestInit) => {
+      sent.push({ url, init });
+      const [status, body] = answers[sent.length - 1]!;
+      return new Response(JSON.stringify(body), { status });
+    }) as unknown as typeof fetch;
+    return { sent, gemini: new RealGemini({ key: 'test-key', questions, labels, fetch: fake, pause: 1 }) };
+  };
+
+  it('sends the documented request', async () => {
+    const { gemini, sent } = client([200, good]);
+    expect(await gemini.decide(Buffer.from('x'))).toEqual({ choice: 'bench', probabilities: { bench: 1 } });
+    expect(sent[0]!.url).toBe('https://generativelanguage.googleapis.com/v1beta/decisions');
+    expect((sent[0]!.init.headers as Record<string, string>)['x-goog-api-key']).toBe('test-key');
+    expect(JSON.parse(sent[0]!.init.body as string)).toEqual({
+      model: 'gemini-decision-2',
+      input: [{ type: 'image', data: 'eA==', mime_type: 'image/jpeg' }],
+      questions,
+    });
+  });
+
+  it.each([429, 500, 503])('tries once more after %i', async status => {
+    const { gemini, sent } = client([status, {}], [200, good]);
+    expect((await gemini.decide(photo)).choice).toBe('bench');
+    expect(sent).toHaveLength(2);
+  });
+
+  it('gives up after the second failure, and at once after 400', async () => {
+    const twice = client([503, {}], [503, {}], [200, good]);
+    await expect(twice.gemini.decide(photo)).rejects.toThrow('Gemini: 503');
+    expect(twice.sent).toHaveLength(2);
+    const once = client([400, {}], [200, good]);
+    await expect(once.gemini.decide(photo)).rejects.toThrow('Gemini: 400');
+    expect(once.sent).toHaveLength(1);
+  });
+
+  it('limits the second look to the labels plus not_sure, and reads the steps', async () => {
+    const text = JSON.stringify({ machine: 'not_sure', guesses: ['bench'] });
+    const { gemini, sent } = client([
+      200,
+      { steps: [{ type: 'thought' }, { type: 'model_output', content: [{ type: 'text', text }] }] },
+    ]);
+    expect(await gemini.lookAgain(photo)).toEqual({ machine: 'not_sure', guesses: ['bench'] });
+    const body = JSON.parse(sent[0]!.init.body as string);
+    expect(body.model).toBe('gemini-helium');
+    expect(body.store).toBe(false);
+    expect(body.response_format.schema.properties.machine.enum).toEqual([...labels, 'not_sure']);
+  });
+});

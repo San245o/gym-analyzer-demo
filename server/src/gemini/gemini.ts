@@ -1,0 +1,27 @@
+import type { Answers, PlanCandidate } from '../workout/types.js';
+
+export interface Decision {
+  choice: string;
+  probabilities: Record<string, number>;
+}
+
+export interface SecondLook {
+  /** A label, or `not_sure`. */
+  machine: string;
+  guesses: string[];
+}
+
+/** Everything the server asks Gemini. The fake one answers without a key. */
+export interface Gemini {
+  decide(jpeg: Buffer): Promise<Decision>;
+  lookAgain(jpeg: Buffer): Promise<SecondLook>;
+  /** The answer is not trusted: the workout service checks it. */
+  plan(candidates: PlanCandidate[], answers: Answers): Promise<unknown>;
+}
+
+/** Carries a status only. Never put a photo, an answer or a header into the message. */
+export class GeminiError extends Error {
+  constructor(readonly status: number | 'timeout' | 'network' | 'unreadable') {
+    super(`Gemini: ${status}`);
+  }
+}

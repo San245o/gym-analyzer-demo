@@ -1,0 +1,57 @@
+import 'reflect-metadata';
+import { join } from 'node:path';
+import { Module } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { DetectionService } from './detection/detection.service.js';
+import type { Exercise } from './exercises.js';
+import { ACCESS_CODE } from './http/access.guard.js';
+import { ApiController, GEMINIS, LABELS, type Geminis } from './http/api.controller.js';
+import { FailFilter } from './http/fail.js';
+import { WorkoutService } from './workout/workout.service.js';
+
+export interface Setup {
+  code: string;
+  geminis: Geminis;
+  labels: string[];
+  exercises: Exercise[];
+  /** Folders for the 3D page and its files. */
+  player: string | null;
+  threeD: string | null;
+}
+
+@Module({})
+class AppModule {}
+
+export async function createApp(setup: Setup) {
+  const app = await NestFactory.create<NestExpressApplication>(
+    {
+      module: AppModule,
+      controllers: [ApiController],
+      providers: [
+        { provide: ACCESS_CODE, useValue: setup.code },
+        { provide: GEMINIS, useValue: setup.geminis },
+        { provide: LABELS, useValue: setup.labels },
+        { provide: DetectionService, useValue: new DetectionService(setup.labels) },
+        { provide: WorkoutService, useValue: new WorkoutService(setup.exercises) },
+      ],
+    },
+    { logger: ['error', 'warn'] },
+  );
+  app.disable('x-powered-by');
+  app.useGlobalFilters(new FailFilter());
+  if (setup.threeD) {
+    // The phone keeps these files for a day. After that it only asks whether they changed.
+    for (const folder of ['clips', 'rigs', 'skins', 'equipment']) {
+      app.useStaticAssets(join(setup.threeD, folder), { prefix: `/3d/${folder}`, maxAge: '1d', index: false });
+    }
+  }
+  if (setup.player) {
+    app.useStaticAssets(setup.player, {
+      prefix: '/player',
+      setHeaders: (response: { setHeader(name: string, value: string): void }, path: string) =>
+        response.setHeader('cache-control', path.endsWith('.html') ? 'no-cache' : 'public, max-age=31536000, immutable'),
+    });
+  }
+  return app;
+}

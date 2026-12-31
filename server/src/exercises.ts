@@ -1,0 +1,30 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { root } from './paths.js';
+
+export type Level = 'beginner' | 'intermediate' | 'advanced';
+export type Measure = 'reps' | 'seconds' | 'minutes';
+
+export interface Exercise {
+  id: string;
+  name: string;
+  machines: string[];
+  bodyweight: boolean;
+  muscles: { name: string; share: number }[];
+  mistakes: { id: string; label: string; region: string }[];
+  measure: Measure;
+  level: Level;
+  /** Body parts it may hurt. Missing means nobody has looked at it yet. */
+  avoid_if?: string[] | null;
+}
+
+export const readExercises = () => JSON.parse(readFileSync(join(root, 'data', 'exercises.json'), 'utf8')) as Exercise[];
+
+/** The exact question for the Decisions API, and the labels it can answer with. */
+export const readQuestions = () => {
+  const questions = JSON.parse(readFileSync(join(root, 'data', 'source', 'gym-prompt-v3-short.json'), 'utf8')) as {
+    machine: { type: string; instructions: string; criteria: Record<string, string> };
+  };
+  const labels = Object.keys(questions.machine.criteria).filter(label => label !== 'other');
+  return { questions, labels };
+};
