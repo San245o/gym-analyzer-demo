@@ -33,7 +33,7 @@ export class ApiController {
       machines: z
         .array(z.enum(labels as [string, ...string[]]))
         .min(1)
-        .max(41),
+        .max(labels.length),
       answers,
     });
   }

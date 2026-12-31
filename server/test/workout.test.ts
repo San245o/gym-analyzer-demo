@@ -120,6 +120,16 @@ describe('when there are few exercises', () => {
     expect(findCandidates(all, ['bench', 'dumbbell'], answers()).map(c => c.exercise.id)).toContain('dumbbell-bench-press');
   });
 
+  it('has exercises for the new machines, and none that need something nobody saw', () => {
+    const on = (...seen: string[]) =>
+      findCandidates(all, seen, answers({ level: 'advanced' })).flatMap(c => (c.added ? [] : [c.exercise.id]));
+    expect(on('suspension_trainer').length).toBeGreaterThan(20);
+    expect(on('resistance_band').length).toBeGreaterThan(15);
+    expect(on('pull_up_bar')).toEqual(expect.arrayContaining(['pull-ups', 'hanging-leg-raise', 'dead-hang']));
+    expect(on('ez_bar')).not.toContain('ez-bar-preacher-curl');
+    expect(on('resistance_band')).not.toContain('band-assisted-pull-up');
+  });
+
   it('offers bodyweight exercises for the two machines without data', () => {
     for (const machine of ['ab_roller', 'ghd_machine']) {
       const list = findCandidates(all, [machine], answers({ level: 'beginner' }));
@@ -249,6 +259,6 @@ it('gives a sound result for every machine, goal, time and injury', async () => 
       }
     }),
   );
-  expect(cases).toHaveLength(41 * 9 * 4);
+  expect(cases).toHaveLength(67 * 9 * 4);
   expect(problems).toEqual([]);
 });

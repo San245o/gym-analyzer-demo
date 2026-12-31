@@ -20,11 +20,13 @@ export interface Exercise {
 
 export const readExercises = () => JSON.parse(readFileSync(join(root, 'data', 'exercises.json'), 'utf8')) as Exercise[];
 
+export interface Questions {
+  machine: { type: string; instructions: string; criteria: Record<string, string> };
+}
+
 /** The exact question for the Decisions API, and the labels it can answer with. */
 export const readQuestions = () => {
-  const questions = JSON.parse(readFileSync(join(root, 'data', 'source', 'gym-prompt-v3-short.json'), 'utf8')) as {
-    machine: { type: string; instructions: string; criteria: Record<string, string> };
-  };
+  const questions = JSON.parse(readFileSync(join(root, 'data', 'source', 'gym-prompt-v4.json'), 'utf8')) as Questions;
   const labels = Object.keys(questions.machine.criteria).filter(label => label !== 'other');
   return { questions, labels };
 };

@@ -17,7 +17,7 @@ const NO_EXERCISES: Record<string, string[]> = {
   ab_roller: ['Core'],
   ghd_machine: ['Hamstrings', 'Glutes', 'Lower Back'],
 };
-const WEIGHTS = ['dumbbell', 'kettlebell', 'barbell'];
+const WEIGHTS = ['dumbbell', 'kettlebell', 'barbell', 'ez_bar'];
 
 /** The confirmed machine an exercise can be done on. */
 function machineFor(exercise: Exercise, confirmed: string[]) {

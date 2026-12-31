@@ -15,15 +15,15 @@ const photo = (id: string): Photo => ({ id, uri: `file:///${id}.jpg`, type: 'ima
 const first = useSession.getState();
 beforeEach(() => useSession.setState(first, true));
 
-test('the app knows the same 41 machines as the prompt', () => {
-  const prompt = JSON.parse(readFileSync('data/source/gym-prompt-v3-short.json', 'utf8'));
+test('the app knows the same 67 machines as the prompt', () => {
+  const prompt = JSON.parse(readFileSync('data/source/gym-prompt-v4.json', 'utf8'));
   const labels = Object.keys(prompt.machine.criteria).filter(l => l !== 'other');
   expect([...machines].sort()).toEqual(labels.sort());
-  expect(new Set(machines.map(machineName)).size).toBe(41);
+  expect(new Set(machines.map(machineName)).size).toBe(67);
 });
 
 test('search finds machines by any word', () => {
-  expect(searchMachines('')).toHaveLength(41);
+  expect(searchMachines('')).toHaveLength(67);
   expect(searchMachines('leg curl')).toEqual(
     expect.arrayContaining(['leg_curl_machine', 'seated_leg_curl_machine', 'lying_down_leg_curl_machine']),
   );

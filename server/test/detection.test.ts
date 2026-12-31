@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import sharp from 'sharp';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DetectionService } from '../src/detection/detection.service.js';
@@ -5,6 +7,7 @@ import { BadPhoto, cleanPhoto } from '../src/detection/photo.js';
 import { readQuestions } from '../src/exercises.js';
 import { GeminiError, type Decision, type Gemini, type SecondLook } from '../src/gemini/gemini.js';
 import { RealGemini } from '../src/gemini/real-gemini.js';
+import { root } from '../src/paths.js';
 
 const { labels, questions } = readQuestions();
 let photo: Buffer;
@@ -34,7 +37,12 @@ const stub = (first: Decision | Error, second: SecondLook | Error = new Error('n
 const service = () => new DetectionService(labels);
 
 describe('which answer is accepted', () => {
-  it('has 41 machines without "other"', () => expect(labels).toHaveLength(41));
+  it('has 67 machines without "other", and the first 41 word for word as given', () => {
+    const v3 = JSON.parse(readFileSync(join(root, 'data', 'source', 'gym-prompt-v3-short.json'), 'utf8'));
+    expect(labels).toHaveLength(67);
+    expect(questions.machine).toMatchObject(v3.machine);
+    expect(Object.keys(questions.machine.criteria).at(-1)).toBe('other');
+  });
 
   it('takes 0.80 or more', async () => {
     const { gemini, calls } = stub({ choice: 'treadmill', probabilities: { treadmill: 0.8 } });
@@ -42,12 +50,12 @@ describe('which answer is accepted', () => {
     expect(calls.lookAgain).toBe(0);
   });
 
-  it('looks again below 0.80', async () => {
+  it('looks again below 0.80, and leaves the last word to the person', async () => {
     const { gemini, calls } = stub(
       { choice: 'treadmill', probabilities: { treadmill: 0.79 } },
       { machine: 'elliptical', guesses: [] },
     );
-    expect(await service().identify(photo, gemini)).toEqual({ status: 'sure', machine: 'elliptical' });
+    expect(await service().identify(photo, gemini)).toEqual({ status: 'unsure', guesses: ['elliptical', 'treadmill'] });
     expect(calls.lookAgain).toBe(1);
   });
 
@@ -187,6 +195,7 @@ describe('requests to Gemini', () => {
     expect(body.model).toBe('gemini-3.5-flash-lite');
     expect(body.store).toBe(false);
     expect(body.generation_config).toEqual({ thinking_level: 'minimal' });
+    expect(body.input[1].text).toContain('\nstepmill: Moving steps, like');
     expect(body.response_format.schema.properties.machine.enum).toEqual([...labels, 'not_sure']);
   });
 });

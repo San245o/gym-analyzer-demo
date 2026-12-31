@@ -9,7 +9,9 @@ export const LEVELS = ['beginner', 'intermediate', 'advanced'];
 export function guessLevel({ name }) {
   if (/snatch|clean|jerk|dragon flag|low box|turkish|pistol|muscle.?up/i.test(name)) return 'advanced';
   if (
-    /barbell|single|deficit|alternating|b-stance|kettlebell|bulgarian|chop|incline row|stability ball|roman chair/i.test(name)
+    /barbell|single|deficit|alternating|b-stance|kettlebell|bulgarian|diamond|chop|incline row|stability ball|roman chair/i.test(
+      name,
+    )
   ) {
     return 'intermediate';
   }
@@ -18,12 +20,15 @@ export function guessLevel({ name }) {
 
 /** What one set is counted in. */
 export function measure({ id, name, set }, bodyweight) {
-  if (/plank|hold|isometric|l-sit|hollow|carry/i.test(name)) return 'seconds';
+  if (id === 'skip-a-step-stair-climb') return 'minutes';
+  // Holds inside a repetition, and pull-ups with straight legs, are still counted in repetitions.
+  if (/with (2.second )?hold|l-sit pull/i.test(name)) return 'reps';
+  if (/plank|hold|isometric|l-sit|hollow|carry|\bhang$|wall sit|battle rope|\bsled\b/i.test(name)) return 'seconds';
   if (set !== 'r_cardio') return 'reps';
   return bodyweight || id === 'burpee' ? 'seconds' : 'minutes';
 }
 
-export function guessAvoid({ name, muscles, set }) {
+export function guessAvoid({ id, name, muscles, set }) {
   const works = (muscle, least) => muscles.some(m => m.name === muscle && m.share >= least);
   const named = pattern => pattern.test(name);
   const from = (...sets) => sets.includes(set);
@@ -36,6 +41,11 @@ export function guessAvoid({ name, muscles, set }) {
   const handsOnFloor = named(
     /push-?up|plank|mountain|burpee|bird|renegade|man maker|devil press|fire hydrant|quadruped|crawl|side plank/i,
   );
+  const straps = from('p_straps');
+  // Straps are short on support: the trunk holds the body, and the hands carry it in these.
+  const onStraps = straps && named(/press|fly|push|plank|saw|pike|tuck|rollout|climber|extension/i);
+  const hanging = named(/hanging|toes to bar|\bhang$|muscle.?up/i);
+  const pushOrPull = named(/\bsled\b|battle rope|versaclimber/i);
   const overhead =
     from('h_press') || named(/overhead|military|snatch|jerk|thruster|halo|windmill|get.?up|z.press|bradford|cuban|arnold/i);
   const barOnBack = named(/barbell.*(squat|lunge|step)|good.?morning|pause squat|zercher|front squat|smith.*squat/i);
@@ -46,8 +56,9 @@ export function guessAvoid({ name, muscles, set }) {
       impact ||
       from('c_legs') ||
       works('Quads', 0.4) ||
+      (straps && named(/hip press/i)) ||
       named(
-        /leg (press|curl|extension)|bike|cycling|ride|rowing|elliptical|arc trainer|hamstring curl|kneeling|quadruped|fire hydrant|bird|bridge|thrust|knee push/i,
+        /glute kickback machine|leg (press|curl|extension)|bike|cycling|ride|rowing|elliptical|arc trainer|hamstring curl|kneeling|quadruped|fire hydrant|bird|bridge|thrust|knee push/i,
       ),
     hip:
       standingLegs ||
@@ -68,8 +79,11 @@ export function guessAvoid({ name, muscles, set }) {
       (from('k_rows') && !supported) ||
       from('m_core') ||
       works('Obliques', 0.4) ||
+      straps ||
+      pushOrPull ||
+      id === 'standing-calf-raise-machine' ||
       named(
-        /carry|shrug|rowing|rotation|twist|chop|side bend|crunch|sit-?up|leg raise|plank|dragon|v-up|hollow|leg press|hack|superman|swing|push-?up|bridge|thrust|frog|bird|dead.?bug|parallel bars/i,
+        /landmine|glute kickback machine|carry|shrug|rowing|rotation|twist|chop|side bend|crunch|sit-?up|leg raise|plank|dragon|v-up|hollow|leg press|hack|superman|swing|push-?up|bridge|thrust|frog|bird|dead.?bug|parallel bars/i,
       ),
     shoulder:
       overhead ||
@@ -81,6 +95,10 @@ export function guessAvoid({ name, muscles, set }) {
       works('Rear Delts', 0.3) ||
       works('Chest', 0.4) ||
       works('Lats', 0.5) ||
+      onStraps ||
+      hanging ||
+      pushOrPull ||
+      id === 'standing-calf-raise-machine' ||
       named(
         /dip|pull-?up|chin-?up|pulldown|pullover|fly|raise.*arm|upright|carry|rowing|assault|jack|captain|dip bar|parallel.bar|l-sit/i,
       ),
@@ -94,6 +112,10 @@ export function guessAvoid({ name, muscles, set }) {
       ),
     wrist:
       handsOnFloor ||
+      onStraps ||
+      hanging ||
+      pushOrPull ||
+      named(/landmine|pull-?up/i) ||
       works('Forearms', 0.3) ||
       from('j_arms', 'n_power') ||
       (!supported && (from('f_bench', 'g_push', 'h_press') || named(/barbell|kettlebell|front squat|goblet/i))) ||

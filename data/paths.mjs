@@ -24,7 +24,7 @@ export function libraryFolder() {
 
 export const files = {
   csv: join(root, 'data', 'source', 'machine-to-3d-exercises.csv'),
-  labels: join(root, 'data', 'source', 'gym-prompt-v3-short.json'),
+  labels: join(root, 'data', 'source', 'gym-prompt-v4.json'),
   bodyweight: join(root, 'data', 'source', 'bodyweight.json'),
   reviewed: join(root, 'data', 'source', 'reviewed.json'),
   levels: join(root, 'data', 'source', 'movekit-levels.json'),

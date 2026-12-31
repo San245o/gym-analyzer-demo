@@ -1,4 +1,5 @@
 import { setTimeout as wait } from 'node:timers/promises';
+import type { Questions } from '../exercises.js';
 import { simplePlan } from '../workout/simple-plan.js';
 import type { Answers, PlanCandidate } from '../workout/types.js';
 import { GeminiError, type Decision, type Gemini, type SecondLook } from './gemini.js';
@@ -15,7 +16,7 @@ const LIMITS = { decide: 20_000, lookAgain: 10_000, plan: 15_000 };
 
 interface Options {
   key: string;
-  questions: object;
+  questions: Questions;
   labels: string[];
   fetch?: typeof fetch;
   /** Pause before the one retry. */
@@ -57,7 +58,8 @@ export class RealGemini implements Gemini {
             'Which gym machine or piece of equipment is the main subject of this photo? ' +
             'Judge by the parts and how they move, not by the pose of a person. ' +
             `Answer ${NOT_SURE} when the photo does not clearly show one of the listed machines. ` +
-            'Always list the three most likely machines in "guesses", best first.',
+            'Always list the three most likely machines in "guesses", best first.\n\nThe machines:\n' +
+            this.options.labels.map(name => `${name}: ${this.options.questions.machine.criteria[name]}`).join('\n'),
         },
       ],
       {

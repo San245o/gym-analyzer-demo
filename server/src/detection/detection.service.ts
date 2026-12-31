@@ -29,8 +29,8 @@ export class DetectionService {
         // The first answer still gives three guesses to pick from.
         return { status: 'unsure', guesses: ranked.slice(0, 3) };
       }
-      if (this.known(second.machine)) return { status: 'sure', machine: second.machine };
-      const guesses = [...new Set([...second.guesses.filter(label => this.known(label)), ...ranked])];
+      // The second model names a machine even when it is only guessing, so a person has the last word.
+      const guesses = [...new Set([second.machine, ...second.guesses, ...ranked])].filter(label => this.known(label));
       return { status: 'unsure', guesses: guesses.slice(0, 3) };
     });
   }
