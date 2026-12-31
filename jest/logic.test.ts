@@ -1,6 +1,7 @@
 import { readFileSync } from 'fs';
 import { api } from '../src/core/api/api';
 import { ApiError, toErrorKind } from '../src/core/api/errors';
+import { detectionSchema } from '../src/core/api/schemas';
 import { machineName, machines, searchMachines } from '../src/core/machines';
 import { useSession, type Photo } from '../src/core/store/session';
 import { cleanAddress } from '../src/core/store/settings';
@@ -94,6 +95,22 @@ describe('detection', () => {
     useSession.getState().setResult('gone', { state: 'waiting' });
     expect(useSession.getState().results).toEqual({});
   });
+});
+
+test('a server that knows more machines than this app does not break the answer', async () => {
+  const answers = [
+    { status: 'unsure', guesses: ['hoverboard', 'treadmill'] },
+    { status: 'sure', machine: 'hoverboard' },
+  ];
+  const spy = jest.spyOn(api, 'detect').mockImplementation(async ({ id }) => detectionSchema.parse(answers[Number(id)]));
+  const photos = [photo('0'), photo('1')];
+  useSession.getState().addPhotos(photos);
+  await detect(photos);
+  expect(useSession.getState().results).toEqual({
+    0: { state: 'unsure', guesses: ['treadmill'] },
+    1: { state: 'unsure', guesses: [] },
+  });
+  spy.mockRestore();
 });
 
 describe('questions', () => {
