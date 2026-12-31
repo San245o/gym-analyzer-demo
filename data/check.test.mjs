@@ -27,10 +27,10 @@ test('a missing animation file fails', () => {
   assert.ok(findProblems(data).includes('missing animation: clips/no-such-clip-male.bin'));
 });
 
-test('a machine without exercises fails, except the two that are known to be empty', () => {
+test('a machine without exercises fails, except the one that is known to be empty', () => {
   const data = good();
   for (const e of data.exercises) e.machines = e.machines.filter(m => m !== 'stepmill');
   const problems = findProblems(data);
   assert.ok(problems.includes('machine without exercises: stepmill'));
-  assert.ok(!problems.some(p => /ab_roller|ghd_machine/.test(p)));
+  assert.ok(!problems.some(p => /ab_roller/.test(p)));
 });

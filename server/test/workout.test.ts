@@ -130,11 +130,12 @@ describe('when there are few exercises', () => {
     expect(on('resistance_band')).not.toContain('band-assisted-pull-up');
   });
 
-  it('offers bodyweight exercises for the two machines without data', () => {
+  it('offers bodyweight exercises where the data has too little', () => {
     for (const machine of ['ab_roller', 'ghd_machine']) {
       const list = findCandidates(all, [machine], answers({ level: 'beginner' }));
       expect(list.length).toBeGreaterThan(2);
-      expect(new Set(list.map(c => c.added))).toEqual(new Set(['bodyweight']));
+      const own = machine === 'ghd_machine' ? ['back-extension'] : [];
+      expect(list.filter(c => c.added !== 'bodyweight').map(c => c.exercise.id)).toEqual(own);
     }
   });
 });

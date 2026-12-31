@@ -12,7 +12,7 @@ const MUSCLES: Record<Answers['focus'][number], string[]> = {
   legs: ['Quads', 'Hamstrings', 'Calves', 'Adductors', 'Abductors', 'Hip Flexors', 'Tibialis'],
   glutes: ['Glutes'],
 };
-/** Our data has no exercises for these two, but we know what they train. */
+/** Our data has no or too few exercises for these two, but we know what they train. */
 const NO_EXERCISES: Record<string, string[]> = {
   ab_roller: ['Core'],
   ghd_machine: ['Hamstrings', 'Glutes', 'Lower Back'],

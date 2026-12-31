@@ -37,10 +37,13 @@ const stub = (first: Decision | Error, second: SecondLook | Error = new Error('n
 const service = () => new DetectionService(labels);
 
 describe('which answer is accepted', () => {
-  it('has 67 machines without "other", and the first 41 word for word as given', () => {
+  it('has 67 machines without "other", and 39 of the first 41 word for word as given', () => {
     const v3 = JSON.parse(readFileSync(join(root, 'data', 'source', 'gym-prompt-v3-short.json'), 'utf8'));
     expect(labels).toHaveLength(67);
-    expect(questions.machine).toMatchObject(v3.machine);
+    // Reworded, because a real GHD was taken for a back extension.
+    const { ghd_machine, back_extension_machine, ...same } = v3.machine.criteria;
+    expect(questions.machine).toMatchObject({ ...v3.machine, criteria: same });
+    expect(ghd_machine && back_extension_machine).toBeTruthy();
     expect(Object.keys(questions.machine.criteria).at(-1)).toBe('other');
   });
 

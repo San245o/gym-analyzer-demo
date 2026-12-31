@@ -5,8 +5,8 @@ import { files, libraryFolder } from './paths.mjs';
 import { readRows } from './csv.mjs';
 import { BODY_PARTS, LEVELS } from './rules.mjs';
 
-/** These two have no 3D exercises yet. Remove them here once they do. */
-const MAY_BE_EMPTY = ['ab_roller', 'ghd_machine'];
+/** This one has no 3D exercises yet. Remove it here once it does. */
+const MAY_BE_EMPTY = ['ab_roller'];
 
 export function findProblems({ labels, rows, exercises, library }) {
   const problems = [];
