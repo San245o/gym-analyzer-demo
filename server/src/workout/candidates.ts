@@ -12,11 +12,6 @@ const MUSCLES: Record<Answers['focus'][number], string[]> = {
   legs: ['Quads', 'Hamstrings', 'Calves', 'Adductors', 'Abductors', 'Hip Flexors', 'Tibialis'],
   glutes: ['Glutes'],
 };
-/** Our data has no exercises for these two, but we know what they train. */
-const NO_EXERCISES: Record<string, string[]> = {
-  ab_roller: ['Core'],
-  ghd_machine: ['Hamstrings', 'Glutes', 'Lower Back'],
-};
 const WEIGHTS = ['dumbbell', 'kettlebell', 'barbell', 'ez_bar'];
 
 /** The confirmed machine an exercise can be done on. */
@@ -46,10 +41,7 @@ export function findCandidates(all: Exercise[], confirmed: string[], answers: An
   });
   const wanted = answers.focus.length
     ? answers.focus.flatMap(part => MUSCLES[part])
-    : [
-        ...confirmed.flatMap(machine => NO_EXERCISES[machine] ?? []),
-        ...onMachines.flatMap(({ exercise }) => exercise.muscles.filter(m => m.share >= 0.8).map(m => m.name)),
-      ];
+    : onMachines.flatMap(({ exercise }) => exercise.muscles.filter(m => m.share >= 0.8).map(m => m.name));
 
   const found: Candidate[] = [];
   const add = (exercise: Exercise, machine: string | null, added: Candidate['added']) => {

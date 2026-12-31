@@ -6,6 +6,12 @@
 export const BODY_PARTS = ['knee', 'shoulder', 'lower_back', 'neck', 'wrist', 'ankle', 'hip', 'elbow'];
 export const LEVELS = ['beginner', 'intermediate', 'advanced'];
 
+/** Turns notes like "back of the thigh" into the body parts that the app asks about. */
+export function bodyParts(notes) {
+  const words = { knee: /knee|thigh/, hip: /hip|thigh/, lower_back: /lower back|spine/, ankle: /ankle|balance/ };
+  return BODY_PARTS.filter(part => notes.some(note => (words[part] ?? new RegExp(part)).test(note)));
+}
+
 export function guessLevel({ name }) {
   if (/snatch|clean|jerk|dragon flag|low box|turkish|pistol|muscle.?up/i.test(name)) return 'advanced';
   if (

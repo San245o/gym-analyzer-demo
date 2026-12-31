@@ -29,7 +29,14 @@ beforeAll(async () => {
   photo = await sharp({ create: { width: 40, height: 30, channels: 3, background: 'red' } })
     .jpeg()
     .toBuffer();
-  const base = { code, labels: readQuestions().labels, exercises: readExercises(), player: null, threeD: folder };
+  const base = {
+    code,
+    labels: readQuestions().labels,
+    names: readQuestions().names,
+    exercises: readExercises(),
+    player: null,
+    threeD: folder,
+  };
   const fake = new FakeGemini(0);
   apps = await Promise.all([
     createApp({ ...base, geminis: { real: broken, fake } }),
@@ -57,9 +64,16 @@ const upload = (bytes: Buffer) => {
 const order = { machines: ['dumbbell'], answers: { level: 'beginner', goal: 'lose_fat', focus: [], minutes: 30, injuries: [] } };
 const demo = { 'x-demo': '1' };
 
+it('tells the app every machine and its name', async () => {
+  const { status, body } = await send(withoutKey, '/api/machines');
+  expect(status).toBe(200);
+  expect(Object.keys(body.machines).sort()).toEqual([...readQuestions().labels].sort());
+  expect(body.machines.multi_gym).toBe('Multi-Gym');
+});
+
 describe('access code', () => {
-  it.each(['/api/status', '/api/detect', '/api/workout', '/api/first-guess'])('is needed for %s', async path => {
-    const body = path === '/api/status' ? undefined : path === '/api/detect' ? upload(photo) : order;
+  it.each(['/api/status', '/api/machines', '/api/detect', '/api/workout', '/api/first-guess'])('is needed for %s', async path => {
+    const body = ['/api/status', '/api/machines'].includes(path) ? undefined : path === '/api/detect' ? upload(photo) : order;
     for (const wrong of ['', 'WRONG123']) {
       expect(await send(withKey, path, body, { 'x-access-code': wrong, ...demo })).toEqual({
         status: 401,

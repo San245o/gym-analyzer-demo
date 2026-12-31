@@ -8,7 +8,7 @@ import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { files, libraryFolder } from './paths.mjs';
 import { readRows } from './csv.mjs';
-import { guessAvoid, guessLevel, LEVELS, measure } from './rules.mjs';
+import { BODY_PARTS, bodyParts, guessAvoid, guessLevel, LEVELS, measure } from './rules.mjs';
 
 const MOVEKIT = 'https://raw.githubusercontent.com/movekit-dev/exercise-database/HEAD/data/exercises.json';
 const args = process.argv.slice(2);
@@ -52,6 +52,9 @@ for (const row of readRows(files.csv)) {
   machines.set(row.animation_id, [...(machines.get(row.animation_id) ?? []), row.machine]);
   if (row.needs_check) unsure.add(row.animation_id);
 }
+/** UrbanFitt's own exercises come with a level and notes. Notes are added to our own guess, so nothing gets less careful. */
+const ownList = join(libraryFolder(), 'urbanfitt-exercises.json');
+const own = new Map((existsSync(ownList) ? json(ownList) : []).map(e => [e.id, e]));
 const bodyweight = new Set(json(files.bodyweight));
 
 const missing = [];
@@ -64,6 +67,8 @@ for (const id of new Set([...machines.keys(), ...bodyweight])) {
   }
   const review = reviewed[id] ?? {};
   const matched = known.get(key(entry.name));
+  const mine = own.get(id);
+  const avoid = [...guessAvoid(entry), ...bodyParts(mine?.careful_with.value ?? [])];
   exercises.push({
     id,
     name: entry.name,
@@ -72,9 +77,9 @@ for (const id of new Set([...machines.keys(), ...bodyweight])) {
     muscles: entry.muscles.map(({ name, share }) => ({ name, share })),
     mistakes: entry.mistakes.map(({ id: mistake, label, region }) => ({ id: mistake, label, region })),
     measure: measure(entry, bodyweight.has(id)),
-    level: review.level ?? (LEVELS.includes(matched) ? matched : guessLevel(entry)),
-    level_source: review.level ? 'trainer' : LEVELS.includes(matched) ? 'movekit' : 'guess',
-    avoid_if: review.avoid_if ?? guessAvoid(entry),
+    level: review.level ?? mine?.level.value ?? (LEVELS.includes(matched) ? matched : guessLevel(entry)),
+    level_source: review.level ? 'trainer' : mine ? 'urbanfitt' : LEVELS.includes(matched) ? 'movekit' : 'guess',
+    avoid_if: review.avoid_if ?? BODY_PARTS.filter(part => avoid.includes(part)),
     avoid_if_status: review.avoid_if ? 'reviewed' : 'needs trainer review',
     ...(unsure.has(id) ? { machine_match: 'needs check' } : {}),
   });

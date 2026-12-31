@@ -1,19 +1,22 @@
 import { z } from 'zod';
-import { machines } from '@core/machines';
 
-const machine = z.enum(machines as [string, ...string[]]);
+/** Label and name of every machine the server knows. */
+export const machinesSchema = z.object({
+  machines: z.record(z.string().min(1)).refine(names => Object.keys(names).length > 0),
+});
 
 export const statusSchema = z.object({ ok: z.literal(true), hasKey: z.boolean() });
 
+/** Any name is fine here: the server may know more machines than this app. The app leaves those out. */
 export const detectionSchema = z.discriminatedUnion('status', [
-  z.object({ status: z.literal('sure'), machine }),
-  z.object({ status: z.literal('unsure'), guesses: z.array(machine).max(3) }),
+  z.object({ status: z.literal('sure'), machine: z.string() }),
+  z.object({ status: z.literal('unsure'), guesses: z.array(z.string()) }),
 ]);
 
 export const exerciseSchema = z.object({
   id: z.string(),
   name: z.string(),
-  machine: machine.nullable(),
+  machine: z.string().nullable(),
   added: z.enum(['other_machine', 'bodyweight']).nullable(),
   measure: z.enum(['reps', 'seconds', 'minutes']),
   sets: z.number(),

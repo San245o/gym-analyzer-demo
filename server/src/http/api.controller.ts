@@ -11,6 +11,7 @@ import { Fail } from './fail.js';
 
 export const GEMINIS = 'GEMINIS';
 export const LABELS = 'LABELS';
+export const NAMES = 'NAMES';
 
 export interface Geminis {
   /** Null when no key is set. */
@@ -26,6 +27,7 @@ export class ApiController {
   constructor(
     @Inject(GEMINIS) private readonly geminis: Geminis,
     @Inject(LABELS) labels: string[],
+    @Inject(NAMES) private readonly names: Record<string, string>,
     @Inject(DetectionService) private readonly detection: DetectionService,
     @Inject(WorkoutService) private readonly workouts: WorkoutService,
   ) {
@@ -41,6 +43,12 @@ export class ApiController {
   @Get('status')
   status() {
     return { ok: true, hasKey: Boolean(this.geminis.real) };
+  }
+
+  /** The app takes its list from here, so a new machine needs no new app. */
+  @Get('machines')
+  machines() {
+    return { machines: this.names };
   }
 
   @Post('detect')

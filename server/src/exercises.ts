@@ -24,9 +24,10 @@ export interface Questions {
   machine: { type: string; instructions: string; criteria: Record<string, string> };
 }
 
-/** The exact question for the Decisions API, and the labels it can answer with. */
+/** The exact question for the Decisions API, the labels it can answer with, and their names in the app. */
 export const readQuestions = () => {
   const questions = JSON.parse(readFileSync(join(root, 'data', 'source', 'gym-prompt-v4.json'), 'utf8')) as Questions;
   const labels = Object.keys(questions.machine.criteria).filter(label => label !== 'other');
-  return { questions, labels };
+  const names = JSON.parse(readFileSync(join(root, 'data', 'source', 'machine-names.json'), 'utf8')) as Record<string, string>;
+  return { questions, labels, names };
 };

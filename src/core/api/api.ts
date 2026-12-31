@@ -4,7 +4,7 @@ import type { Machine } from '@core/machines';
 import type { Answers, Photo } from '@core/store/session';
 import { useSettings } from '@core/store/settings';
 import { ApiError, toErrorKind } from './errors';
-import { detectionSchema, firstGuessSchema, statusSchema, workoutSchema } from './schemas';
+import { detectionSchema, firstGuessSchema, machinesSchema, statusSchema, workoutSchema } from './schemas';
 
 interface Call {
   path: string;
@@ -50,6 +50,8 @@ export interface Order {
 
 export const api = {
   status: (server: string, code: string) => call(statusSchema, { path: '/api/status', timeout: 6000, server, code }),
+
+  machines: () => call(machinesSchema, { path: '/api/machines', timeout: 6000 }),
 
   detect: (photo: Photo) => {
     const body = new FormData();

@@ -1,7 +1,8 @@
 import { readFileSync } from 'fs';
 import { api } from '../src/core/api/api';
 import { ApiError, toErrorKind } from '../src/core/api/errors';
-import { machineName, machines, searchMachines } from '../src/core/machines';
+import { detectionSchema, machinesSchema } from '../src/core/api/schemas';
+import { machineName, searchMachines, setMachineNames, useMachineNames } from '../src/core/machines';
 import { useSession, type Photo } from '../src/core/store/session';
 import { cleanAddress } from '../src/core/store/settings';
 import { darkColors, lightColors, typography } from '../src/core/theme/tokens';
@@ -13,17 +14,21 @@ import { isSelected, questions, tap } from '../src/viewmodels/questions';
 
 const photo = (id: string): Photo => ({ id, uri: `file:///${id}.jpg`, type: 'image/jpeg' });
 const first = useSession.getState();
-beforeEach(() => useSession.setState(first, true));
+const { names: shipped } = useMachineNames.getState();
+beforeEach(() => {
+  useSession.setState(first, true);
+  setMachineNames(shipped);
+});
 
-test('the app knows the same 67 machines as the prompt', () => {
+test('the app ships with the same 68 machines as the prompt', () => {
   const prompt = JSON.parse(readFileSync('data/source/gym-prompt-v4.json', 'utf8'));
   const labels = Object.keys(prompt.machine.criteria).filter(l => l !== 'other');
-  expect([...machines].sort()).toEqual(labels.sort());
-  expect(new Set(machines.map(machineName)).size).toBe(67);
+  expect(Object.keys(shipped).sort()).toEqual(labels.sort());
+  expect(new Set(labels.map(machineName)).size).toBe(68);
 });
 
 test('search finds machines by any word', () => {
-  expect(searchMachines('')).toHaveLength(67);
+  expect(searchMachines('')).toHaveLength(68);
   expect(searchMachines('leg curl')).toEqual(
     expect.arrayContaining(['leg_curl_machine', 'seated_leg_curl_machine', 'lying_down_leg_curl_machine']),
   );
@@ -94,6 +99,37 @@ describe('detection', () => {
     useSession.getState().setResult('gone', { state: 'waiting' });
     expect(useSession.getState().results).toEqual({});
   });
+});
+
+test('a new machine of the server gets its name and can be searched, without a new app', async () => {
+  const names = machinesSchema.parse({ machines: { ...shipped, hoverboard: 'Hoverboard' } });
+  const list = jest.spyOn(api, 'machines').mockResolvedValue(names);
+  const spy = jest.spyOn(api, 'detect').mockResolvedValue({ status: 'sure', machine: 'hoverboard' });
+  const photos = [photo('0')];
+  useSession.getState().addPhotos(photos);
+  await detect(photos);
+  expect(useSession.getState().results).toEqual({ 0: { state: 'sure', machine: 'hoverboard' } });
+  expect(machineName('hoverboard')).toBe('Hoverboard');
+  expect(searchMachines('hover')).toEqual(['hoverboard']);
+  list.mockRestore();
+  spy.mockRestore();
+  expect(machinesSchema.safeParse({ machines: {} }).success).toBe(false);
+});
+
+test('without the list of the server, unknown names are left out and nothing breaks', async () => {
+  const answers = [
+    { status: 'unsure', guesses: ['hoverboard', 'treadmill'] },
+    { status: 'sure', machine: 'hoverboard' },
+  ];
+  const spy = jest.spyOn(api, 'detect').mockImplementation(async ({ id }) => detectionSchema.parse(answers[Number(id)]));
+  const photos = [photo('0'), photo('1')];
+  useSession.getState().addPhotos(photos);
+  await detect(photos);
+  expect(useSession.getState().results).toEqual({
+    0: { state: 'unsure', guesses: ['treadmill'] },
+    1: { state: 'unsure', guesses: [] },
+  });
+  spy.mockRestore();
 });
 
 describe('questions', () => {

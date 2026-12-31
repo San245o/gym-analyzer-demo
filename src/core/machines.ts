@@ -1,81 +1,24 @@
-/** The 67 machines of the detection prompt, with names people know. */
-const NAMES = {
-  ab_crunch_machine: 'Ab Crunch Machine',
-  ab_roller: 'Ab Roller',
-  abdominal_bench: 'Sit-Up Bench',
-  air_bike: 'Air Bike',
-  arm_curl: 'Arm Curl Machine',
-  arm_extension: 'Triceps Extension Machine',
-  back_extension_machine: 'Back Extension',
-  back_row_machine: 'Chest-Supported Row',
-  barbell: 'Barbell',
-  battle_ropes: 'Battle Ropes',
-  belt_squat_machine: 'Belt Squat Machine',
-  bench: 'Bench',
-  bench_press: 'Bench Press',
-  chest_fly_machine: 'Chest Fly Machine',
-  chest_press_machine: 'Chest Press Machine',
-  dip_chin_assist_machine: 'Assisted Dip and Chin-Up',
-  dip_station: 'Dip Bars',
-  dumbbell: 'Dumbbells',
-  elliptical: 'Elliptical',
-  exercise_bike: 'Exercise Bike',
-  ez_bar: 'EZ Bar',
-  foam_roller: 'Foam Roller',
-  functional_trainer: 'Functional Trainer',
-  ghd_machine: 'GHD Machine',
-  glute_kickback_machine: 'Glute Kickback Machine',
-  hack_squat_machine: 'Hack Squat Machine',
-  hip_abduction_adduction_machine: 'Hip Abduction and Adduction',
-  hip_thrust_machine: 'Hip Thrust Machine',
-  kettlebell: 'Kettlebell',
-  landmine: 'Landmine',
-  lat_pulldown_machine: 'Lat Pulldown',
-  lat_pullover_machine: 'Lat Pullover Machine',
-  lateral_raises_machine: 'Lateral Raise Machine',
-  leg_curl_machine: 'Leg Curl Machine',
-  leg_extension_machine: 'Leg Extension Machine',
-  leg_press_machine: 'Leg Press',
-  leg_raise_tower: 'Leg Raise Tower',
-  lying_down_leg_curl_machine: 'Lying Leg Curl',
-  medicine_ball: 'Medicine Ball',
-  pendulum_squat_machine: 'Pendulum or V-Squat',
-  plyo_box: 'Plyo Box',
-  preacher_curl: 'Preacher Curl Bench',
-  pull_up_bar: 'Pull-Up Bar',
-  pulley_machine: 'Cable Tower',
-  resistance_band: 'Resistance Bands',
-  reverse_hyper_machine: 'Reverse Hyper Machine',
-  rowing_machine: 'Rowing Machine',
-  seated_calf_raise_machine: 'Seated Calf Raise',
-  seated_dip_machine: 'Seated Dip Machine',
-  seated_leg_curl_machine: 'Seated Leg Curl',
-  seated_row_machine: 'Seated Cable Row',
-  shoulder_press_machine: 'Shoulder Press Machine',
-  sissy_squat_bench: 'Sissy Squat Bench',
-  ski_machine: 'Ski Machine',
-  sled: 'Sled',
-  sled_treadmill: 'Sled Treadmill',
-  smith_machine: 'Smith Machine',
-  squat_rack: 'Squat Rack',
-  stability_ball: 'Stability Ball',
-  standing_calf_raise_machine: 'Standing Calf Raise',
-  stepmill: 'Stair Climber',
-  suspension_trainer: 'Suspension Trainer',
-  t_bar_row_machine: 'T-Bar Row',
-  torso_rotation_machine: 'Torso Rotation Machine',
-  trap_bar: 'Trap Bar',
-  treadmill: 'Treadmill',
-  vertical_climber: 'Vertical Climber',
-} as const;
+import { create } from 'zustand';
+import shipped from '../../data/source/machine-names.json';
 
-export type Machine = keyof typeof NAMES;
+/** The label of a machine in the detection prompt, for example leg_press_machine. */
+export type Machine = string;
 
-export const machines = (Object.keys(NAMES) as Machine[]).sort((a, b) => NAMES[a].localeCompare(NAMES[b]));
-export const isMachine = (label: string): label is Machine => (machines as string[]).includes(label);
-export const machineName = (label: string) => (isMachine(label) ? NAMES[label] : label);
+/**
+ * Label and the name people know. The app starts with its own list and takes the one of the
+ * server as soon as it can, so a new machine needs no new app.
+ */
+export const useMachineNames = create<{ names: Record<Machine, string> }>()(() => ({ names: shipped }));
+export const setMachineNames = (names: Record<Machine, string>) => useMachineNames.setState({ names });
 
-export function searchMachines(text: string) {
+const all = () => useMachineNames.getState().names;
+export const isMachine = (label: string) => Object.keys(all()).includes(label);
+export const machineName = (label: string) => (isMachine(label) ? all()[label] : label);
+
+export function searchMachines(text: string): Machine[] {
+  const names = all();
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-  return machines.filter(m => words.every(word => NAMES[m].toLowerCase().includes(word) || m.includes(word)));
+  return Object.keys(names)
+    .filter(m => words.every(word => names[m].toLowerCase().includes(word) || m.includes(word)))
+    .sort((a, b) => names[a].localeCompare(names[b]));
 }
