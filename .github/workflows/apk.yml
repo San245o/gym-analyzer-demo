@@ -20,9 +20,23 @@ permissions:
 
 jobs:
   build:
+    # One machine for each APK. Together they do not fit on its disk.
+    name: ${{ matrix.type }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { type: debug, task: assembleDebug }
+          - { type: release, task: assembleRelease }
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      # Tools of the build machine that this app does not use.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-java@v4
@@ -42,15 +56,17 @@ jobs:
       - run: chmod +x android/gradlew
 
       # Debug loads its JavaScript from the PC. Release carries it inside.
-      - name: Build both APKs
+      - name: Build the APK
         working-directory: android
-        run: ./gradlew :app:assembleDebug :app:assembleRelease --no-daemon --stacktrace
+        run: ./gradlew :app:${{ matrix.task }} --no-daemon --stacktrace
+
+      - name: Show disk space
+        if: always()
+        run: df -h /
 
       - uses: actions/upload-artifact@v4
         with:
-          name: gym-analyzer-apks
-          path: |
-            android/app/build/outputs/apk/debug/app-debug.apk
-            android/app/build/outputs/apk/release/app-release.apk
+          name: gym-analyzer-${{ matrix.type }}
+          path: android/app/build/outputs/apk/${{ matrix.type }}/app-${{ matrix.type }}.apk
           if-no-files-found: error
           retention-days: 14

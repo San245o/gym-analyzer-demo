@@ -52,7 +52,7 @@ Demo mode (Settings) gives made-up results and needs no key. Switch it off to us
 The workflow "APK" builds both when native code or dependencies change, or by hand. Get them with:
 
 ```powershell
-gh run download --name gym-analyzer-apks --dir apk
+gh run download --dir apk
 ```
 
 Copy an APK to the phone, open it and allow the install. Both can be installed side by side.
