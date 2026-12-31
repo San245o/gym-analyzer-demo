@@ -130,13 +130,12 @@ describe('when there are few exercises', () => {
     expect(on('resistance_band')).not.toContain('band-assisted-pull-up');
   });
 
-  it('offers bodyweight exercises where the data has too little', () => {
-    for (const machine of ['ab_roller', 'ghd_machine']) {
-      const list = findCandidates(all, [machine], answers({ level: 'beginner' }));
-      expect(list.length).toBeGreaterThan(2);
-      const own = machine === 'ghd_machine' ? ['back-extension'] : [];
-      expect(list.filter(c => c.added !== 'bodyweight').map(c => c.exercise.id)).toEqual(own);
-    }
+  it('adds bodyweight exercises where the level leaves too little', () => {
+    const on = (machine: string, level: 'beginner' | 'advanced') =>
+      findCandidates(all, [machine], answers({ level })).map(c => c.added ?? c.exercise.id);
+    expect(on('ghd_machine', 'advanced')).toEqual(['glute-ham-raise', 'ghd-back-extension', 'ghd-sit-up']);
+    expect(new Set(on('ghd_machine', 'beginner'))).toEqual(new Set(['bodyweight']));
+    expect(on('ab_roller', 'beginner').slice(0, 2)).toEqual(['short-ab-wheel-rollout-to-a-wall', 'bodyweight']);
   });
 });
 
