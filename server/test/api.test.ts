@@ -15,7 +15,7 @@ const broken: Gemini = {
   decide: () => Promise.reject(new GeminiError(503)),
   stations: () => Promise.reject(new GeminiError(503)),
   lookAgain: () => Promise.reject(new GeminiError(503)),
-  plan: () => Promise.reject(new GeminiError(503)),
+  readNote: () => Promise.reject(new GeminiError(503)),
 };
 let apps: NestExpressApplication[] = [];
 let withKey = '';
@@ -107,7 +107,11 @@ describe('demo mode', () => {
 
   it('is never used silently', async () => {
     expect(await send(withoutKey, '/api/detect', upload(photo))).toEqual({ status: 409, body: { error: 'no_key' } });
-    expect(await send(withoutKey, '/api/workout', order)).toEqual({ status: 409, body: { error: 'no_key' } });
+    expect(await send(withoutKey, '/api/stations', upload(photo))).toEqual({ status: 409, body: { error: 'no_key' } });
+  });
+
+  it('is not needed for a workout, which takes no Gemini', async () => {
+    expect((await send(withoutKey, '/api/workout', order)).body).toMatchObject({ status: 'ok' });
   });
 });
 
@@ -129,8 +133,11 @@ describe('when something goes wrong', () => {
     log.mockRestore();
   });
 
-  it('still makes a workout when Gemini is down', async () => {
-    expect((await send(withKey, '/api/workout', order)).body).toMatchObject({ status: 'ok', source: 'simple' });
+  it('still makes a workout when Gemini cannot read the note, and takes no endless one', async () => {
+    const noted = (note: string) => ({ ...order, answers: { ...order.answers, note } });
+    expect((await send(withKey, '/api/workout', noted('More back'))).body).toMatchObject({ status: 'ok', note: { read: false } });
+    expect((await send(withKey, '/api/workout', noted('  '))).body.note).toBeUndefined();
+    expect((await send(withKey, '/api/workout', noted('a'.repeat(301)))).status).toBe(400);
   });
 
   it('refuses bad files and bad requests', async () => {

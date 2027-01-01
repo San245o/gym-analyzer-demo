@@ -43,11 +43,6 @@ export function WorkoutScreen() {
                 {`${workout.exercises.length} ${workout.exercises.length === 1 ? 'exercise' : 'exercises'}`}
               </Txt>
               <Txt color="textSecondary">{`About ${workout.minutes} of your ${minutes} minutes`}</Txt>
-              {workout.source === 'simple' && (
-                <Txt variant="label" color="textSecondary">
-                  Gemini gave no usable plan, so this one was made with simple rules.
-                </Txt>
-              )}
               {workout.short && (
                 <Txt variant="label" color="textSecondary">
                   Only a few exercises fit your machines and answers.
@@ -55,6 +50,7 @@ export function WorkoutScreen() {
               )}
             </View>
           </Rise>
+          {workout.note && <Note {...workout.note} />}
           {workout.exercises.map((exercise, i) => {
             const added = addedText(exercise);
             return (
@@ -83,6 +79,23 @@ export function WorkoutScreen() {
       {/* Gone as soon as an exercise opens, so there is never a second web view next to the 3D one. */}
       {focused && preload && <Preload key={preload.id} {...preload} />}
     </Screen>
+  );
+}
+
+function Note({ read, used }: { read: boolean; used: string[] }) {
+  return (
+    <Card>
+      <Txt variant="overline" color="textSecondary" upper>
+        Your instructions
+      </Txt>
+      {!read && <Txt>Gemini could not read them this time. Please check the workout yourself.</Txt>}
+      {read && !used.length && (
+        <Txt>Nothing in them could be used. You can name body parts, exercises, machines, cardio or pain.</Txt>
+      )}
+      {used.map(line => (
+        <Txt key={line}>{line}</Txt>
+      ))}
+    </Card>
   );
 }
 

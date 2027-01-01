@@ -21,6 +21,8 @@ export function useQuestions(onDone: () => void) {
     options: options.map(option => ({ ...option, selected: isSelected(question, answers, option.value) })),
     ready: answers[question.key] !== null,
     last: step === questions.length - 1,
+    text: answers.note,
+    write: (note: string) => answer({ note }),
     choose: (value: string) => answer(tap(question, answers, value)),
     next: () => {
       if (question.key === 'injuries' && answers.injuries.includes('heart')) setStopped(true);

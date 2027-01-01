@@ -1,4 +1,5 @@
 import type { Exercise, Level, Measure } from '../exercises.js';
+import type { Move } from './note.js';
 
 export const GOALS = ['build_muscle', 'get_stronger', 'lose_fat', 'general_fitness'] as const;
 export const FOCUS = ['chest', 'back', 'shoulders', 'arms', 'core', 'legs', 'glutes'] as const;
@@ -12,17 +13,28 @@ export const MUSCLES: Record<(typeof FOCUS)[number], string[]> = {
   legs: ['Quads', 'Hamstrings', 'Calves', 'Adductors', 'Abductors', 'Hip Flexors', 'Tibialis'],
   glutes: ['Glutes'],
 };
+export type Focus = (typeof FOCUS)[number];
 export const INJURIES = ['knee', 'shoulder', 'lower_back', 'neck', 'wrist', 'ankle', 'hip', 'elbow', 'heart'] as const;
+export type Injury = (typeof INJURIES)[number];
 export const MINUTES = [20, 30, 45, 60] as const;
 
 export interface Answers {
   level: Level;
   goal: (typeof GOALS)[number];
   /** Empty means full body. */
-  focus: (typeof FOCUS)[number][];
+  focus: Focus[];
   minutes: number;
   /** Empty means none. */
-  injuries: (typeof INJURIES)[number][];
+  injuries: Injury[];
+  /** What the note of the person asks for. */
+  wishes?: Wishes;
+}
+
+export interface Wishes {
+  more: Focus[];
+  moves: Move[];
+  machines: string[];
+  cardio: boolean;
 }
 
 /** Why an exercise is in the list although it was not a first choice. */
@@ -35,7 +47,7 @@ export interface Candidate {
   added: Added | null;
 }
 
-/** What Gemini gets to see of an exercise. */
+/** What the rules look at. */
 export interface PlanCandidate {
   id: string;
   name: string;
@@ -52,7 +64,6 @@ export interface PlanItem {
   sets: number;
   amount: number;
   restSeconds: number;
-  reason: string;
 }
 
 export interface WorkoutExercise extends Omit<PlanItem, 'amount'> {
@@ -63,6 +74,10 @@ export interface WorkoutExercise extends Omit<PlanItem, 'amount'> {
   amount: number;
   muscles: Exercise['muscles'];
   mistakes: Exercise['mistakes'];
+  /** One sentence on what the exercise trains. Older apps know it by this name. */
+  reason: string;
+  /** How to do it, step by step. */
+  how: string[];
 }
 
 export type Workout =
@@ -70,8 +85,10 @@ export type Workout =
   | { status: 'nothing_safe' }
   | {
       status: 'ok';
-      /** Who made the plan. */
-      source: 'gemini' | 'simple';
+      /** Older apps need it. With any other value they say that Gemini failed. */
+      source: 'gemini';
+      /** Missing when the person wrote no note. `read` is false when nobody could read it. */
+      note?: { read: boolean; used: string[] };
       /** Fewer than three safe exercises were found. */
       short: boolean;
       minutes: number;

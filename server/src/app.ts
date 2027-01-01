@@ -41,7 +41,7 @@ export async function createApp(setup: Setup) {
         { provide: NAMES, useValue: setup.names },
         { provide: STATIONS, useValue: setup.stations },
         { provide: DetectionService, useValue: new DetectionService(setup.labels, setup.stations, setup.also) },
-        { provide: WorkoutService, useValue: new WorkoutService(setup.exercises, setup.stations) },
+        { provide: WorkoutService, useValue: new WorkoutService(setup.exercises, setup.stations, setup.names) },
       ],
     },
     { logger: ['error', 'warn'] },

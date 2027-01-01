@@ -34,6 +34,7 @@ const exercise: WorkoutExercise = {
   amount: 10,
   restSeconds: 75,
   reason: 'Good for your back.',
+  how: ['Sit down.', 'Pull the bar down.'],
   muscles: [
     { name: 'Lats', share: 1 },
     { name: 'Biceps', share: 0.4 },
@@ -42,7 +43,6 @@ const exercise: WorkoutExercise = {
 };
 const plan: Workout = {
   status: 'ok',
-  source: 'gemini',
   short: false,
   minutes: 28,
   exercises: [exercise, { ...exercise, id: 'push-up', name: 'Push-Up', machine: null, added: 'bodyweight' }],
@@ -200,7 +200,7 @@ test('Machines: a multi-gym needs at least one station, and the user can change 
   expect(useSession.getState().stations).toBeNull();
 });
 
-test('Questions: all six, then the workout', async () => {
+test('Questions: all seven, then the workout', async () => {
   await show(<QuestionsScreen />);
   expect(button('Next').props.disabled).toBe(true);
   for (const answer of ['Professional', 'Lose fat', 'Legs', '45 minutes', 'Knee']) {
@@ -208,6 +208,8 @@ test('Questions: all six, then the workout', async () => {
     await press('Next');
   }
   await press('Female');
+  await press('Next');
+  await type('More instructions', 'No squats');
   await press('Create workout');
   expect(mockNavigate).toHaveBeenCalledWith('Workout');
   expect(useSession.getState().answers).toEqual({
@@ -217,6 +219,7 @@ test('Questions: all six, then the workout', async () => {
     minutes: 45,
     injuries: ['knee'],
     body: 'female',
+    note: 'No squats',
   });
 });
 
@@ -276,14 +279,27 @@ describe('Workout', () => {
     expect(text()).toContain('2 exercises');
   });
 
-  test('says when nothing is safe, and when Gemini gave no plan', async () => {
+  test('says when nothing is safe, and what came of the instructions', async () => {
     jest.spyOn(api, 'workout').mockResolvedValue({ status: 'nothing_safe' });
     await show(<WorkoutScreen />);
     expect(text()).toContain('Nothing safe found');
     await act(async () => screen.unmount());
-    jest.spyOn(api, 'workout').mockResolvedValue({ ...plan, source: 'simple' } as Workout);
+    const say = async (note: object) => {
+      jest.spyOn(api, 'workout').mockResolvedValue({ ...plan, note } as Workout);
+      // Spaces around it do not count.
+      useSession.getState().answer({ note: ` ${JSON.stringify(note)} ` });
+      await show(<WorkoutScreen />);
+      await settle();
+      const shown = text();
+      await act(async () => screen.unmount());
+      return shown;
+    };
+    expect(await say({ read: true, used: ['No squats'] })).toContain('No squats');
+    expect(await say({ read: true, used: [] })).toContain('Nothing in them could be used');
+    expect(await say({ read: false, used: [] })).toContain('could not read them');
+    const sent = (api.workout as jest.Mock).mock.calls.at(-1)[0];
+    expect(sent.answers.note).toBe('{"read":false,"used":[]}');
     await show(<WorkoutScreen />);
-    expect(text()).toContain('made with simple rules');
   });
 });
 
@@ -301,6 +317,7 @@ describe('Exercise', () => {
   test('text first, then 3D with all controls', async () => {
     await show(<ExerciseScreen />);
     expect(text()).toContain('Good for your back.');
+    expect(text()).toContain('2. Pull the bar down.');
     expect(text()).toContain('Loading 3D');
     await say({ on: 'ready' });
     expect(sent.at(-1)).toContain('"do":"load","id":"lat-pulldown","sex":"male","shares":[1,0.4]');

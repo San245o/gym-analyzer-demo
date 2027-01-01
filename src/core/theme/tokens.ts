@@ -102,6 +102,7 @@ export const sizes = {
   touch: 44,
   header: 48,
   optionRow: 52,
+  textBox: 120,
   iconTile: 52,
   icon: 24,
   iconSmall: 18,

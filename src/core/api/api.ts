@@ -53,7 +53,7 @@ export interface Order {
   machines: Machine[];
   /** What the multi-gym has, if there is one. */
   stations?: string[];
-  answers: Omit<Answers, 'body'>;
+  answers: Omit<Answers, 'body' | 'note'> & { note?: string };
 }
 
 export const api = {

@@ -1,33 +1,16 @@
+import { MOVES } from './note.js';
 import { MUSCLES, type Answers, type PlanCandidate, type PlanItem } from './types.js';
 
 type Dose = Pick<PlanItem, 'sets' | 'amount' | 'restSeconds'>;
 type Goal = Answers['goal'];
 type Part = Answers['focus'][number] | 'cardio' | 'other';
 
-/** Least and most repetitions, and seconds of rest. The first number is what the simple plan takes. */
-const REPS: Record<Goal, Record<'compound' | 'isolation', { reps: [number, number, number]; rest: [number, number, number] }>> = {
-  build_muscle: {
-    compound: { reps: [10, 6, 12], rest: [90, 60, 150] },
-    isolation: { reps: [12, 8, 15], rest: [60, 45, 90] },
-  },
-  get_stronger: {
-    compound: { reps: [5, 3, 6], rest: [150, 120, 240] },
-    isolation: { reps: [8, 6, 10], rest: [90, 60, 120] },
-  },
-  lose_fat: {
-    compound: { reps: [12, 10, 15], rest: [45, 30, 60] },
-    isolation: { reps: [15, 12, 20], rest: [40, 30, 60] },
-  },
-  general_fitness: {
-    compound: { reps: [12, 8, 15], rest: [60, 45, 90] },
-    isolation: { reps: [12, 10, 15], rest: [60, 45, 90] },
-  },
-};
-const REASONS: Record<Goal, string> = {
-  build_muscle: 'A steady weight here helps you build',
-  get_stronger: 'Fewer reps with more weight train strength in your',
-  lose_fat: 'Short rests keep your pulse up while you train your',
-  general_fitness: 'A solid basic exercise for your',
+/** Repetitions for each set, and seconds of rest. */
+const REPS: Record<Goal, Record<'compound' | 'isolation', { reps: number; rest: number }>> = {
+  build_muscle: { compound: { reps: 10, rest: 90 }, isolation: { reps: 12, rest: 60 } },
+  get_stronger: { compound: { reps: 5, rest: 150 }, isolation: { reps: 8, rest: 90 } },
+  lose_fat: { compound: { reps: 12, rest: 45 }, isolation: { reps: 15, rest: 40 } },
+  general_fitness: { compound: { reps: 12, rest: 60 }, isolation: { reps: 12, rest: 60 } },
 };
 /** Minutes of cardio by minutes of workout. The other goals get none, unless there is nothing else. */
 const CARDIO: Partial<Record<Goal, Record<number, number>>> = {
@@ -131,61 +114,54 @@ function partOf(candidate: PlanCandidate, focus: Answers['focus']): Part {
   return 'other';
 }
 
-/** Keeps the numbers of Gemini where they suit the goal, and takes our own where there are none. */
-function dose(candidate: PlanCandidate, answers: Answers, given?: Dose): Dose {
+function dose(candidate: PlanCandidate, answers: Answers): Dose {
   const beginner = answers.level === 'beginner';
   if (candidate.measure === 'minutes') {
-    const minutes = CARDIO[answers.goal]?.[answers.minutes] ?? (answers.minutes <= 30 ? 6 : 10);
+    const minutes =
+      (CARDIO[answers.goal] ?? (answers.wishes?.cardio ? CARDIO.lose_fat : undefined))?.[answers.minutes] ??
+      (answers.minutes <= 30 ? 6 : 10);
     return { sets: 1, amount: minutes, restSeconds: 60 };
   }
   const rule = REPS[answers.goal][candidate.kind === 'compound' ? 'compound' : 'isolation'];
-  const within = (value: number | undefined, [usual, least, most]: [number, number, number]) =>
-    value === undefined ? usual : Math.min(most, Math.max(least, value));
   const strong = answers.goal === 'get_stronger' && candidate.kind === 'compound' && !beginner;
   // Long rests eat up a short workout, so it gets one set less instead of only two exercises.
   const short = answers.minutes <= 30;
-  const sets = within(given?.sets, strong && !short ? [4, 4, 5] : [3, strong ? 3 : 2, beginner ? 3 : 4]);
-  if (candidate.measure === 'seconds')
-    return { sets, amount: within(given?.amount, beginner ? [20, 15, 40] : [40, 20, 60]), restSeconds: 45 };
+  const sets = strong && !short ? 4 : 3;
+  if (candidate.measure === 'seconds') return { sets, amount: beginner ? 20 : 40, restSeconds: 45 };
   // A beginner still learns the movement, and nobody trains the core with five repetitions.
-  if (CORE.includes(candidate.muscles[0]!))
-    return { sets: Math.min(3, sets), amount: within(given?.amount, [12, 10, 20]), restSeconds: 45 };
-  const reps: [number, number, number] = beginner
-    ? [Math.max(8, rule.reps[0]), Math.max(8, rule.reps[1]), Math.max(8, rule.reps[2])]
-    : rule.reps;
+  if (CORE.includes(candidate.muscles[0]!)) return { sets: 3, amount: 12, restSeconds: 45 };
   return {
     sets,
-    amount: within(given?.amount, reps),
-    restSeconds: within(given?.restSeconds, strong && short ? [105, 90, 120] : rule.rest),
+    amount: beginner ? Math.max(8, rule.reps) : rule.reps,
+    restSeconds: strong && short ? 105 : rule.rest,
   };
 }
 
 /**
  * Puts a workout together by fixed rules, so it is always balanced: cardio when the goal needs it,
  * every big part of the body before a second exercise for one, no two of a kind, many machines.
- * `wishes`, the plan of Gemini, decides between exercises that suit equally well, and gives order, numbers and reasons.
+ * What the note of the person asks for comes before all that.
  */
-export function simplePlan(candidates: PlanCandidate[], answers: Answers, wishes: PlanItem[] = []): PlanItem[] {
+export function simplePlan(candidates: PlanCandidate[], answers: Answers): PlanItem[] {
+  const { more = [], moves = [], machines = [], cardio = false } = answers.wishes ?? {};
   const left = candidates.map(candidate => ({
     candidate,
     part: partOf(candidate, answers.focus),
     kind: candidate.kind === 'cardio' ? 'cardio' : kind(candidate),
-    wish: wishes.findIndex(item => item.id === candidate.id),
   }));
   type Option = (typeof left)[number];
   const picked: { option: Option; item: PlanItem }[] = [];
   const seen = new Map<string, number>();
   const count = (key: string) => seen.get(key) ?? 0;
   let time = answers.minutes * 60;
-  const size = ({ candidate, wish }: Option) => dose(candidate, answers, wishes[wish]);
+  const size = ({ candidate }: Option) => dose(candidate, answers);
 
   const strength = answers.goal === 'get_stronger';
   const beginner = answers.level === 'beginner';
-  const cost = ({ candidate, kind: alike, wish }: Option) => {
+  const cost = ({ candidate, kind: alike }: Option) => {
     const { name, machine, muscles } = candidate;
     const main = muscles[0]!;
     const rules: [boolean, number][] = [
-      [wish >= 0, -1.75],
       [BASICS.test(`${alike} `), -1.25],
       [ODD.test(name), 1],
       [candidate.kind === 'isolation', strength ? 3 : 1],
@@ -205,51 +181,59 @@ export function simplePlan(candidates: PlanCandidate[], answers: Answers, wishes
       0.4 * (LEVELS.indexOf(answers.level) - LEVELS.indexOf(candidate.level))
     );
   };
-  /** Adds the best exercise for this part that fits into the time. False when there is none. */
-  const take = (part: Part, mostAlike: number, onMachines?: boolean, newMachine = false) => {
+  /** Adds the best of these exercises that fits into the time. False when there is none. */
+  const pick = (suits: (option: Option) => boolean, mostAlike = 1) => {
     const fits = left.filter(
       option =>
-        option.part === part &&
-        (onMachines === undefined || onMachines === (option.candidate.machine !== BODYWEIGHT)) &&
-        !(newMachine && count(option.candidate.machine)) &&
-        count(`kind ${option.kind}`) < mostAlike &&
-        duration(size(option), option.candidate.measure) <= time,
+        suits(option) && count(`kind ${option.kind}`) < mostAlike && duration(size(option), option.candidate.measure) <= time,
     );
     if (!fits.length) return false;
     const option = fits.reduce((a, b) => (cost(b) < cost(a) ? b : a));
-    const { candidate, wish } = option;
+    const { candidate } = option;
     const mine = size(option);
     left.splice(left.indexOf(option), 1);
     time -= duration(mine, candidate.measure);
-    seen.set(part, count(part) + 1);
-    for (const key of [`kind ${option.kind}`, candidate.muscles[0]!, candidate.machine]) seen.set(key, count(key) + 1);
-    const reason =
-      wishes[wish]?.reason ??
-      (candidate.kind === 'cardio'
-        ? 'Easy steady work that trains your heart and lungs.'
-        : `${REASONS[answers.goal]} ${candidate.muscles[0]!.toLowerCase()}.`);
-    picked.push({ option, item: { id: candidate.id, ...mine, reason } });
+    for (const key of [option.part, `kind ${option.kind}`, candidate.muscles[0]!, candidate.machine])
+      seen.set(key, count(key) + 1);
+    picked.push({ option, item: { id: candidate.id, ...mine } });
     return true;
   };
+  const take = (part: Part, mostAlike: number, onMachines?: boolean, newMachine = false) =>
+    pick(
+      option =>
+        option.part === part &&
+        (onMachines === undefined || onMachines === (option.candidate.machine !== BODYWEIGHT)) &&
+        !(newMachine && count(option.candidate.machine)),
+      mostAlike,
+    );
+
+  const asked = (test: (candidate: PlanCandidate) => boolean) => {
+    if (!picked.some(({ option }) => test(option.candidate))) pick(option => test(option.candidate));
+  };
+  for (const move of moves) asked(({ name }) => MOVES[move].test(name));
+  for (const wanted of machines) asked(({ machine }) => machine === wanted);
 
   const onlyCardio = !candidates.some(c => c.machine !== BODYWEIGHT && c.kind !== 'cardio');
-  if (CARDIO[answers.goal] || onlyCardio) take('cardio', 1);
+  if (CARDIO[answers.goal] || cardio || onlyCardio) take('cardio', 1);
   const order: Part[] = answers.focus.length ? answers.focus : FULL_BODY;
   if (!answers.focus.length) {
+    // What should get more comes once before and once after, so that it also works in a short workout.
+    for (const part of more) take(part, 2, true);
     // The five big parts first. Then a small gym still gets to use each of its machines.
     for (const part of order.slice(0, 5)) take(part, 1, true);
+    for (const part of more) take(part, 2, true);
     const unused = () =>
       left.filter(o => o.part !== 'cardio' && o.candidate.machine !== BODYWEIGHT && !count(o.candidate.machine));
     if (new Set(unused().map(o => o.candidate.machine)).size <= 2)
       for (const part of order) if (count(part) < 2 && unused().some(o => o.part === part)) take(part, 2, true, true);
   }
   const fill = (alike: number, onMachines: boolean) => {
-    for (let more = true; more; ) {
-      more = false;
+    for (let added = true; added; ) {
+      added = false;
       for (const part of order) {
         // Without a focus no part gets a third exercise while another one could still get its first.
-        if (!answers.focus.length && count(part) > alike) continue;
-        if (take(part, alike, onMachines)) more = true;
+        if (!answers.focus.length && count(part) > alike + ((more as Part[]).includes(part) ? 1 : 0)) continue;
+        if (take(part, alike, onMachines)) added = true;
       }
     }
   };
@@ -265,7 +249,7 @@ export function simplePlan(candidates: PlanCandidate[], answers: Answers, wishes
     if (SMALL.includes(candidate.muscles[0]!)) return 2;
     return candidate.kind === 'compound' ? 0 : 1;
   };
-  const rank = (option: Option, n: number) => place(option) * 1000 + (option.wish >= 0 ? option.wish : 100 + n);
+  const rank = (option: Option, n: number) => place(option) * 1000 + n;
   return picked
     .map(({ option, item }, n) => ({ item, rank: rank(option, n) }))
     .sort((a, b) => a.rank - b.rank)

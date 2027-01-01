@@ -29,7 +29,10 @@ export const exerciseSchema = z.object({
   sets: z.number(),
   amount: z.number(),
   restSeconds: z.number(),
+  /** What the exercise trains. */
   reason: z.string(),
+  /** How to do it. Older servers leave it out. */
+  how: z.array(z.string()).optional(),
   muscles: z.array(z.object({ name: z.string(), share: z.number() })),
   mistakes: z.array(z.object({ id: z.string(), label: z.string(), region: z.string() })),
 });
@@ -39,10 +42,11 @@ export const workoutSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('nothing_safe') }),
   z.object({
     status: z.literal('ok'),
-    source: z.enum(['gemini', 'simple']),
     short: z.boolean(),
     minutes: z.number(),
     exercises: z.array(exerciseSchema).min(1),
+    /** What came of the person's own instructions. `read` is false when Gemini did not answer. */
+    note: z.object({ read: z.boolean(), used: z.array(z.string()) }).optional(),
   }),
 ]);
 

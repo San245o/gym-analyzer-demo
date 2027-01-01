@@ -21,7 +21,7 @@ export function Field({ label, icon, hideLabel, ...input }: Props) {
           accessibilityLabel={label}
           placeholderTextColor={theme.colors.textSecondary}
           selectionColor={theme.colors.primary}
-          style={styles.input}
+          style={[styles.input, input.multiline && styles.tall]}
         />
       </View>
     </View>
@@ -41,4 +41,5 @@ const styles = StyleSheet.create(theme => ({
     borderColor: theme.colors.border,
   },
   input: { flex: 1, ...theme.type.body, color: theme.colors.text, paddingVertical: theme.space(3) },
+  tall: { minHeight: theme.sizes.textBox, textAlignVertical: 'top' },
 }));

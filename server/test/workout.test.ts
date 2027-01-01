@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { readExercises, readQuestions, readStations, type Exercise } from '../src/exercises.js';
-import { FakeGemini } from '../src/gemini/fake-gemini.js';
-import type { Gemini } from '../src/gemini/gemini.js';
+import { GeminiError, type Gemini } from '../src/gemini/gemini.js';
 import { findCandidates } from '../src/workout/candidates.js';
-import { GOALS, INJURIES, MINUTES, type Answers, type PlanCandidate, type Workout } from '../src/workout/types.js';
+import { GOALS, INJURIES, MINUTES, type Answers, type Candidate, type Workout } from '../src/workout/types.js';
+import { MOVES, NOTE_LENGTH } from '../src/workout/note.js';
 import { kind } from '../src/workout/simple-plan.js';
-import { forGemini, WorkoutService } from '../src/workout/workout.service.js';
+import { forPlan, WorkoutService } from '../src/workout/workout.service.js';
 
 const all = readExercises();
-const { labels } = readQuestions();
+const { labels, names } = readQuestions();
 const answers = (more: Partial<Answers> = {}): Answers => ({
   level: 'advanced',
   goal: 'build_muscle',
@@ -17,22 +17,21 @@ const answers = (more: Partial<Answers> = {}): Answers => ({
   injuries: [],
   ...more,
 });
-const planning = (plan: (list: PlanCandidate[]) => unknown) => {
-  const seen: { list?: PlanCandidate[]; answers?: Answers } = {};
-  const gemini = {
-    plan: async (list: PlanCandidate[], given: Answers) => {
-      Object.assign(seen, { list, answers: given });
-      return plan(list);
-    },
-  } as unknown as Gemini;
-  return { gemini, seen };
+/** A Gemini that makes this out of every note. */
+const reading = (answer: unknown) => {
+  const seen: unknown[][] = [];
+  const readNote = async (...given: unknown[]) => {
+    seen.push(given);
+    if (answer instanceof Error) throw answer;
+    return answer;
+  };
+  return { gemini: { readNote } as unknown as Gemini, seen };
 };
-const line = (id: string, more: object = {}) => ({ id, sets: 3, amount: 10, rest_seconds: 60, reason: 'Good for you.', ...more });
 const ok = (workout: Workout) => {
   if (workout.status !== 'ok') throw new Error(workout.status);
   return workout;
 };
-const service = new WorkoutService(all, readStations());
+const service = new WorkoutService(all, readStations(), names);
 const exercise = (id: string, more: Partial<Exercise> = {}): Exercise => ({
   id,
   name: id,
@@ -43,26 +42,28 @@ const exercise = (id: string, more: Partial<Exercise> = {}): Exercise => ({
   measure: 'reps',
   level: 'beginner',
   avoid_if: [],
+  what: 'Trains your chest.',
+  how: ['Lie down.', 'Press.'],
   ...more,
 });
 
 describe('multi-gym', () => {
-  const offered = async (stations?: string[]) => {
-    const { gemini, seen } = planning(() => ({}));
-    await service.create(['multi_gym'], answers(), gemini, stations);
-    return seen.list!.filter(c => c.machine === 'multi_gym').map(c => c.id);
-  };
+  const offered = (stations?: string[]) =>
+    (service as unknown as { candidates: (...given: unknown[]) => Candidate[] })
+      .candidates(['multi_gym'], answers(), stations)
+      .filter(c => c.machine === 'multi_gym')
+      .map(c => c.exercise.id);
   const of = (...ids: string[]) =>
     readStations()
       .filter(({ id }) => ids.includes(id))
       .flatMap(({ exercises }) => exercises)
       .sort();
 
-  it('offers only what the ticked stations can do', async () => {
-    expect((await offered(['leg_curl', 'lat_pulldown'])).sort()).toEqual(of('leg_curl', 'lat_pulldown'));
+  it('offers only what the ticked stations can do', () => {
+    expect(offered(['leg_curl', 'lat_pulldown']).sort()).toEqual(of('leg_curl', 'lat_pulldown'));
   });
-  it('counts on the usual stations when an older app sends none', async () => {
-    expect((await offered()).sort()).toEqual(of('chest_press', 'lat_pulldown', 'leg_extension'));
+  it('counts on the usual stations when an older app sends none', () => {
+    expect(offered().sort()).toEqual(of('chest_press', 'lat_pulldown', 'leg_extension'));
   });
   it('has 3D exercises for every station', () => {
     const known = new Set(all.map(e => e.id));
@@ -73,10 +74,11 @@ describe('multi-gym', () => {
 
 describe('safety rules', () => {
   it('makes no workout for heart or blood pressure, and does not ask Gemini', async () => {
-    const { gemini, seen } = planning(() => ({}));
-    expect(await service.create(['dumbbell'], answers({ injuries: ['heart'] }), gemini)).toEqual({ status: 'doctor' });
-    expect(seen.list).toBeUndefined();
-    expect(service.firstGuess(['dumbbell'], answers({ injuries: ['heart'] }))).toBeNull();
+    const { gemini, seen } = reading({});
+    const given = answers({ injuries: ['heart'] });
+    expect(await service.create(['dumbbell'], given, 'More arms', gemini)).toEqual({ status: 'doctor' });
+    expect(seen).toEqual([]);
+    expect(service.firstGuess(['dumbbell'], given)).toBeNull();
   });
 
   it('removes exercises for an injury', () => {
@@ -99,8 +101,7 @@ describe('safety rules', () => {
 
   it('says so when nothing is safe', async () => {
     const data = [exercise('a', { avoid_if: ['wrist'] }), exercise('b', { bodyweight: true, machines: [], avoid_if: ['wrist'] })];
-    const { gemini } = planning(() => ({}));
-    expect(await new WorkoutService(data).create(['bench'], answers({ injuries: ['wrist'] }), gemini)).toEqual({
+    expect(await new WorkoutService(data).create(['bench'], answers({ injuries: ['wrist'] }))).toEqual({
       status: 'nothing_safe',
     });
   });
@@ -170,102 +171,18 @@ describe('when there are few exercises', () => {
   });
 });
 
-describe('the answer of Gemini is checked', () => {
-  const ids = ['lat-pulldown', 'wide-grip-lat-pulldown', 'narrow-pulldown', 'machine-pulldown'];
-  const make = (exercises: unknown) => {
-    const { gemini, seen } = planning(() => ({ exercises }));
-    return service.create(['lat_pulldown_machine'], answers({ minutes: 20 }), gemini).then(w => ({ workout: ok(w), seen }));
-  };
-
-  it('keeps a good plan in its order, with names from our own data', async () => {
-    const { workout, seen } = await make(
-      ids
-        .slice(0, 3)
-        .reverse()
-        .map(id => line(id, { name: 'Something else' })),
-    );
-    expect(workout.source).toBe('gemini');
-    expect(workout.exercises.map(e => e.id)).toEqual(ids.slice(0, 3).reverse());
-    expect(workout.exercises[2]).toMatchObject({
-      name: 'Lat Pulldown',
-      machine: 'lat_pulldown_machine',
-      sets: 3,
-      amount: 10,
-      restSeconds: 60,
-    });
-    expect(Object.keys(seen.list![0]!).sort()).toEqual(['id', 'kind', 'level', 'machine', 'measure', 'muscles', 'name']);
-  });
-
-  it('drops invented ids, duplicates and unreasonable numbers', async () => {
-    const { workout } = await make([
-      line('flux-press'),
-      line(ids[0]!),
-      line(ids[0]!),
-      line(ids[1]!, { sets: 40 }),
-      line(ids[2]!, { amount: 500 }),
-      line(ids[1]!),
-      line(ids[3]!, { rest_seconds: -5 }),
-      line(ids[3]!, { sets: 2.5 }),
-      line(ids[2]!),
-      'nonsense',
-    ]);
-    expect(workout.source).toBe('gemini');
-    expect(workout.exercises.map(e => e.id)).toEqual([ids[0], ids[1], ids[2]]);
-  });
-
-  it.each([
-    ['only invented exercises', { exercises: [line('flux-press'), line('warp-row'), line('ion-curl')] }],
-    ['nonsense', 'hello'],
-    ['nothing', null],
-  ])('uses the simple plan after %s', async (_, answer) => {
-    const { gemini } = planning(() => answer);
-    const workout = ok(await service.create(['lat_pulldown_machine'], answers(), gemini));
-    expect(workout.source).toBe('simple');
-    expect(workout.exercises.length).toBeGreaterThanOrEqual(3);
-  });
-
-  it('uses the simple plan when Gemini is down', async () => {
-    const { gemini } = planning(() => {
-      throw new Error('down');
-    });
-    expect(ok(await service.create(['lat_pulldown_machine'], answers(), gemini)).source).toBe('simple');
-  });
-
-  it('fills the time when Gemini stops early, with machines it left out first', async () => {
-    const machines = ['leg_press_machine', 'hack_squat_machine', 'chest_press_machine', 'exercise_bike', 'bench_press'];
-    let first: string[] = [];
-    const { gemini } = planning(list => {
-      const cardio = list.find(c => c.measure === 'minutes')!;
-      first = [
-        ...list
-          .filter(c => c.machine === 'leg_press_machine')
-          .slice(0, 2)
-          .map(c => c.id),
-        cardio.id,
-      ];
-      return { exercises: first.map(id => line(id, id === cardio.id ? { sets: 1, amount: 6 } : {})) };
-    });
-    const { exercises, minutes, source } = ok(
-      await service.create(machines, answers({ minutes: 45, goal: 'general_fitness' }), gemini),
-    );
-    const given = exercises.map(e => e.id);
-    expect(source).toBe('gemini');
-    expect(given.slice(0, 2)).toEqual(first.slice(0, 2));
-    expect(given.at(-1)).toBe(first[2]);
-    expect(new Set(given).size).toBe(given.length);
-    expect(new Set(exercises.map(e => e.machine))).toEqual(new Set(machines));
-    expect(minutes).toBeGreaterThan(37);
-    expect(minutes).toBeLessThanOrEqual(45);
-  });
-
-  it('never goes far over the time', async () => {
-    const { gemini } = planning(list => ({ exercises: list.map(c => line(c.id, { sets: 6, rest_seconds: 240 })) }));
-    const workout = ok(await service.create(['dumbbell'], answers({ minutes: 60 }), gemini));
-    expect(workout.minutes).toBeLessThanOrEqual(69);
-  });
+it('needs no Gemini, and takes every text from our own data', async () => {
+  const workout = ok(await service.create(['lat_pulldown_machine'], answers({ minutes: 20 })));
+  expect(workout.source).toBe('gemini');
+  expect(workout.note).toBeUndefined();
+  for (const e of workout.exercises) {
+    const known = all.find(({ id }) => id === e.id)!;
+    expect(e).toMatchObject({ name: known.name, reason: known.what, how: known.how });
+    expect(e.how.length).toBeGreaterThanOrEqual(2);
+  }
 });
 
-describe('the rules, whatever Gemini wishes', () => {
+describe('the rules', () => {
   const gym = [
     'hip_abduction_adduction_machine',
     'dip_chin_assist_machine',
@@ -282,11 +199,7 @@ describe('the rules, whatever Gemini wishes', () => {
     'lateral_raises_machine',
   ];
   const main = (w: { exercises: { muscles: { name: string }[] }[] }) => w.exercises.map(e => e.muscles[0]!.name);
-  /** A plan with only chest exercises and curls. */
-  const lopsided = planning(list => ({
-    exercises: list.filter(c => ['Chest', 'Biceps'].includes(c.muscles[0]!)).map(c => line(c.id)),
-  })).gemini;
-  const make = async (more: Partial<Answers>, machines = gym) => ok(await service.create(machines, answers(more), lopsided));
+  const make = async (more: Partial<Answers>, machines = gym) => ok(await service.create(machines, answers(more)));
 
   it.each([
     ['everything', gym],
@@ -302,7 +215,7 @@ describe('the rules, whatever Gemini wishes', () => {
 
   it('trains the whole body, and the back as often as the chest', async () => {
     const muscles = main(await make({ level: 'beginner' }));
-    const count = (...names: string[]) => muscles.filter(m => names.includes(m)).length;
+    const count = (...wanted: string[]) => muscles.filter(m => wanted.includes(m)).length;
     expect(count('Quads')).toBeGreaterThan(0);
     expect(count('Glutes', 'Hamstrings')).toBeGreaterThan(0);
     expect(count('Front Delts', 'Side Delts', 'Rear Delts')).toBeGreaterThan(0);
@@ -321,7 +234,7 @@ describe('the rules, whatever Gemini wishes', () => {
 
   it('has no two exercises of one kind when there are others', async () => {
     for (const focus of [[], ['arms'], ['back', 'arms']] as Answers['focus'][]) {
-      const list = findCandidates(all, gym, answers({ focus })).map(forGemini);
+      const list = findCandidates(all, gym, answers({ focus })).map(forPlan);
       const { exercises } = await make({ focus, level: 'intermediate' });
       const kinds = exercises.map(e => kind(list.find(c => c.id === e.id)!));
       expect(new Set(kinds).size).toBeGreaterThanOrEqual(kinds.length - 1);
@@ -353,9 +266,102 @@ describe('the rules, whatever Gemini wishes', () => {
   });
 });
 
+describe('more instructions', () => {
+  const gym = ['dumbbell', 'lat_pulldown_machine', 'leg_press_machine', 'chest_press_machine', 'squat_rack', 'treadmill'];
+  const make = async (found: unknown, more: Partial<Answers> = {}, text = 'my note') =>
+    service.create(gym, answers(more), text, reading(found).gemini);
+  const exercises = (workout: Workout) => ok(workout).exercises.map(e => all.find(({ id }) => id === e.id)!);
+
+  it('shows Gemini only the text and the names of the machines', async () => {
+    const { gemini, seen } = reading({});
+    await service.create(['dumbbell', 'treadmill'], answers({ injuries: ['knee'] }), 'More arms', gemini);
+    expect(seen).toEqual([['More arms', { dumbbell: names.dumbbell, treadmill: names.treadmill }]]);
+  });
+
+  it('leaves out what the person does not want', async () => {
+    const workout = await make({ moves_not_wanted: ['squats'], leave_out: ['chest'], machines_not_wanted: ['dumbbell'] });
+    for (const e of exercises(workout)) {
+      expect(e.name).not.toMatch(/squat/i);
+      expect(e.muscles[0]!.name).not.toBe('Chest');
+    }
+    expect(ok(workout).exercises.map(e => e.machine)).not.toContain('dumbbell');
+    expect(ok(workout).note).toEqual({
+      read: true,
+      used: ['No exercises for your chest', 'No squats', `Without: ${names.dumbbell}`],
+    });
+  });
+
+  it('puts in what the person asks for, also next to another focus', async () => {
+    const found = { moves_wanted: ['rows', 'planks', 'push_ups'], cardio: 'wanted', machines_wanted: ['leg_press_machine'] };
+    for (const focus of [[], ['chest']] as Answers['focus'][]) {
+      const workout = await make(found, { focus, level: 'beginner' });
+      const list = exercises(workout);
+      for (const move of ['rows', 'planks', 'push_ups'] as const) expect(list.some(e => MOVES[move].test(e.name))).toBe(true);
+      expect(list.at(-1)!.measure).toBe('minutes');
+      expect(ok(workout).exercises.map(e => e.machine)).toContain('leg_press_machine');
+      expect(ok(workout).minutes).toBeLessThanOrEqual(45);
+      expect(ok(workout).note!.used).toEqual([
+        'With rows',
+        'With planks',
+        'With push ups',
+        `Uses: ${names.leg_press_machine}`,
+        'With cardio',
+      ]);
+    }
+  });
+
+  it('trains more of a part without forgetting the rest', async () => {
+    const back = (w: Workout) => exercises(w).filter(e => ['Lats', 'Upper Back'].includes(e.muscles[0]!.name)).length;
+    for (const minutes of [20, 30, 45, 60] as const) {
+      const more = await make({ train_more: ['back'] }, { minutes });
+      expect(back(more)).toBeGreaterThan(back(await make({}, { minutes })));
+      expect(exercises(more).some(e => e.muscles[0]!.name === 'Quads')).toBe(true);
+    }
+  });
+
+  it('is careful with pain in the note, and stops for a doctor', async () => {
+    const workout = await make({ pain: ['knee'] });
+    for (const e of exercises(workout)) expect(e.avoid_if).not.toContain('knee');
+    expect(ok(workout).note!.used).toEqual(['Careful with your knee']);
+    expect(await make({ see_doctor: true })).toEqual({ status: 'doctor' });
+  });
+
+  it.each([new GeminiError(503), 'hello', null])(
+    'still makes a workout when Gemini says %s, and looks for pain itself',
+    async bad => {
+      const workout = await make(bad, {}, 'My knee hurts');
+      for (const e of exercises(workout)) expect(e.avoid_if).not.toContain('knee');
+      expect(ok(workout).note).toEqual({ read: false, used: ['Careful with your knee'] });
+      expect(await make(bad, {}, 'I have high blood pressure')).toEqual({ status: 'doctor' });
+    },
+  );
+
+  it('ignores words it does not know, so nothing can be invented', async () => {
+    const found = {
+      moves_wanted: ['flux_press'],
+      machines_wanted: ['warp_machine', 7],
+      train_more: 'back',
+      cardio: 'maybe',
+      x: 1,
+    };
+    expect(ok(await make(found)).note).toEqual({ read: true, used: [] });
+  });
+
+  it('says so when a wish cannot come true', async () => {
+    const workout = await make({ moves_wanted: ['jumps'] }, { injuries: ['knee'] });
+    expect(exercises(workout).some(e => MOVES.jumps.test(e.name))).toBe(false);
+    expect(ok(workout).note!.used).toEqual(['Jumps do not fit your machines and answers']);
+  });
+
+  it('knows real exercises for every movement', () => {
+    for (const [move, pattern] of Object.entries(MOVES))
+      expect([move, all.some(e => pattern.test(e.name))]).toEqual([move, true]);
+    expect(NOTE_LENGTH).toBe(300);
+  });
+});
+
 it('gives a sound result for every machine, goal, time and injury', async () => {
   const byId = new Map(all.map(e => [e.id, e]));
-  const fake = new FakeGemini(0);
   const levels = ['beginner', 'intermediate', 'advanced'] as const;
   const problems: string[] = [];
   const cases = labels.flatMap(machine =>
@@ -366,7 +372,7 @@ it('gives a sound result for every machine, goal, time and injury', async () => 
   await Promise.all(
     cases.map(async ({ machine, injury, minutes, i }) => {
       const given = answers({ level: levels[i % 3], goal: GOALS[i], minutes, injuries: injury ? [injury] : [] });
-      const workout = await service.create([machine], given, fake);
+      const workout = await service.create([machine], given);
       const where = `${machine}/${injury}/${minutes}`;
       if (workout.status !== 'ok') {
         if (workout.status !== 'nothing_safe') problems.push(`${where}: ${workout.status}`);

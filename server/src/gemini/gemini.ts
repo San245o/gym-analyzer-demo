@@ -1,5 +1,4 @@
 import type { Station } from '../exercises.js';
-import type { Answers, PlanCandidate } from '../workout/types.js';
 
 export interface Decision {
   choice: string;
@@ -20,8 +19,8 @@ export interface Gemini {
   /** How likely each station of a multi-gym is there, from 0 to 1. */
   stations(jpeg: Buffer, stations: Station[]): Promise<Record<string, number>>;
   lookAgain(jpeg: Buffer): Promise<SecondLook>;
-  /** The answer is not trusted: the workout service checks it. */
-  plan(candidates: PlanCandidate[], answers: Answers): Promise<unknown>;
+  /** What the person wrote, as settings. `machines`: label and name. The answer is not trusted: the workout service checks it. */
+  readNote(text: string, machines: Record<string, string>): Promise<unknown>;
 }
 
 /** Carries a status only. Never put a photo, an answer or a header into the message. */

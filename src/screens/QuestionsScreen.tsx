@@ -2,7 +2,7 @@ import { useCallback, useRef } from 'react';
 import { BackHandler, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { StyleSheet } from 'react-native-unistyles';
-import { Button, Header, Message, OptionRow, ProgressBar, Rise, Screen, Txt } from '@shared/components';
+import { Button, Field, Header, Message, OptionRow, ProgressBar, Rise, Screen, Txt } from '@shared/components';
 import { useQuestions } from '@viewmodels/useQuestions';
 
 export function QuestionsScreen() {
@@ -45,6 +45,20 @@ export function QuestionsScreen() {
             {vm.question.title}
           </Txt>
           {vm.question.text && <Txt color="textSecondary">{vm.question.text}</Txt>}
+          {vm.question.box && (
+            <Field
+              label={vm.question.box.label}
+              hideLabel
+              placeholder={vm.question.box.placeholder}
+              value={vm.text}
+              onChangeText={vm.write}
+              maxLength={vm.question.box.longest}
+              multiline
+              // The key at the bottom right closes the keyboard, so the button below is free again.
+              submitBehavior="blurAndSubmit"
+              returnKeyType="done"
+            />
+          )}
           <View style={styles.options}>
             {vm.options.map(option => (
               <OptionRow

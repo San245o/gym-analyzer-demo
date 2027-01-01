@@ -7,6 +7,8 @@ export interface Question {
   /** Several answers. `none` is the option that clears the others. */
   multiple?: { none: string };
   options: { value: string; label: string }[];
+  /** A text box instead of options. May stay empty. */
+  box?: { label: string; placeholder: string; longest: number };
 }
 
 export const questions: Question[] = [
@@ -73,6 +75,14 @@ export const questions: Question[] = [
       { value: 'male', label: 'Male' },
       { value: 'female', label: 'Female' },
     ],
+  },
+  {
+    key: 'note',
+    title: 'Anything else?',
+    text: 'You can leave this empty. Say what you want more or less of. Gemini reads this, so leave out names and other private details.',
+    options: [],
+    // The server takes no more than this.
+    box: { label: 'More instructions', placeholder: 'No squats today, more back, and I like dumbbells', longest: 300 },
   },
 ];
 

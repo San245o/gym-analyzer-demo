@@ -1,4 +1,5 @@
 import type { Exercise, Level } from '../exercises.js';
+import { MOVES } from './note.js';
 import { FOCUS, MUSCLES, type Answers, type Candidate } from './types.js';
 
 export const ENOUGH = 3;
@@ -33,6 +34,8 @@ function isAllowed(exercise: Exercise, answers: Answers) {
   return !exercise.avoid_if.some(part => (answers.injuries as string[]).includes(part));
 }
 
+const isAskedFor = ({ name }: Exercise, { wishes }: Answers) => Boolean(wishes?.moves.some(move => MOVES[move].test(name)));
+
 /** Plain rules, no AI: what this person may do with these machines. */
 export function findCandidates(all: Exercise[], confirmed: string[], answers: Answers): Candidate[] {
   const allowed = (exercise: Exercise) => isAllowed(exercise, answers);
@@ -49,9 +52,13 @@ export function findCandidates(all: Exercise[], confirmed: string[], answers: An
     if (!found.some(c => c.exercise.id === exercise.id)) found.push({ exercise, machine, added });
   };
   for (const { exercise, machine } of onMachines) {
-    // Losing fat needs cardio, whatever part of the body was asked for.
-    const cardio = exercise.measure === 'minutes' && answers.goal === 'lose_fat';
-    if (allowed(exercise) && (cardio || works(exercise, wanted, 0.8))) add(exercise, machine, null);
+    // Losing fat needs cardio, whatever part of the body was asked for. So does a person who wants it.
+    const cardio = exercise.measure === 'minutes' && (answers.goal === 'lose_fat' || answers.wishes?.cardio);
+    const asked = answers.wishes?.machines.includes(machine) || isAskedFor(exercise, answers);
+    if (allowed(exercise) && (cardio || asked || works(exercise, wanted, 0.8))) add(exercise, machine, null);
+  }
+  for (const exercise of all) {
+    if (exercise.bodyweight && allowed(exercise) && isAskedFor(exercise, answers)) add(exercise, null, 'bodyweight');
   }
   if (found.length < ENOUGH) {
     for (const { exercise, machine } of onMachines) {

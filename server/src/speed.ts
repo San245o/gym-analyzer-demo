@@ -1,14 +1,11 @@
 import sharp from 'sharp';
-import { readExercises, readQuestions } from './exercises.js';
+import { readQuestions } from './exercises.js';
 import { RealGemini } from './gemini/real-gemini.js';
-import { findCandidates } from './workout/candidates.js';
-import { checkPlan } from './workout/check-plan.js';
-import { forGemini } from './workout/workout.service.js';
-import type { Answers } from './workout/types.js';
+import { checkNote } from './workout/note.js';
 
 /**
  * Compares how long the models need, with your key: `yarn --cwd server speed`.
- * Sends a grey test picture and made-up answers. It prints times only.
+ * Sends a grey test picture and a made-up note. It prints times only.
  */
 const key = process.env.GEMINI_API_KEY?.trim();
 if (!key) {
@@ -16,10 +13,8 @@ if (!key) {
   process.exit(1);
 }
 const limit = 50_000;
-const limits = { decide: limit, stations: limit, lookAgain: limit, plan: limit };
+const limits = { decide: limit, stations: limit, lookAgain: limit, readNote: limit };
 const { questions, labels } = readQuestions();
-const answers: Answers = { level: 'beginner', goal: 'build_muscle', focus: [], minutes: 30, injuries: [] };
-const candidates = findCandidates(readExercises(), ['treadmill', 'elliptical', 'dumbbell', 'torso_rotation_machine'], answers);
 const picture = await sharp({ create: { width: 1024, height: 768, channels: 3, background: '#888888' } })
   .jpeg()
   .toBuffer();
@@ -49,9 +44,11 @@ await Promise.all([
         await gemini.lookAgain(picture);
         return 'ok';
       }),
-      time(`${model}, ${thinking}: workout`, async () => {
-        const plan = checkPlan(await gemini.plan(candidates.map(forGemini), answers), candidates, answers.minutes);
-        return `${plan.length} usable exercises`;
+      time(`${model}, ${thinking}: note`, async () => {
+        const note = checkNote(await gemini.readNote('My knee hurts, no squats please. More back.', { dumbbell: 'Dumbbells' }), [
+          'dumbbell',
+        ]);
+        return JSON.stringify(note);
       }),
     ];
   }),

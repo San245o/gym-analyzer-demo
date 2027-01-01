@@ -38,6 +38,7 @@ export function findProblems({ labels, names, rows, exercises, library }) {
     if (e.avoid_if?.some(part => !BODY_PARTS.includes(part))) problems.push(`${e.id}: unknown body part`);
     if (e.avoid_if && !['reviewed', 'needs trainer review'].includes(e.avoid_if_status))
       problems.push(`${e.id}: avoid_if is not marked`);
+    if (!e.what || !(e.how?.length >= 2 && e.how.length <= 3)) problems.push(`${e.id}: no description`);
     if (!e.muscles.length) problems.push(`${e.id}: no muscles`);
     for (const sex of ['male', 'female']) {
       const clip = `clips/${e.id}-${sex}.bin`;

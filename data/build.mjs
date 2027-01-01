@@ -58,6 +58,8 @@ for (const id of new Set(json(files.stations).flatMap(station => station.exercis
 /** UrbanFitt's own exercises come with a level and notes. Notes are added to our own guess, so nothing gets less careful. */
 const ownList = join(libraryFolder(), 'urbanfitt-exercises.json');
 const own = new Map((existsSync(ownList) ? json(ownList) : []).map(e => [e.id, e]));
+/** What every exercise trains and how to do it, written for this app. */
+const descriptions = json(files.descriptions);
 const bodyweight = new Set(json(files.bodyweight));
 
 const missing = [];
@@ -73,11 +75,7 @@ for (const id of new Set([...machines.keys(), ...bodyweight])) {
   const mine = own.get(id);
   // UrbanFitt's own ones are all in one set of the library, so the set and the care come from the one they are based on.
   const base = catalog.get(mine?.based_on);
-  const avoid = [
-    ...guessAvoid(entry),
-    ...(base ? guessAvoid(base) : []),
-    ...bodyParts(mine?.careful_with.value ?? []),
-  ];
+  const avoid = [...guessAvoid(entry), ...(base ? guessAvoid(base) : []), ...bodyParts(mine?.careful_with.value ?? [])];
   exercises.push({
     id,
     name: entry.name,
@@ -87,9 +85,19 @@ for (const id of new Set([...machines.keys(), ...bodyweight])) {
     mistakes: entry.mistakes.map(({ id: mistake, label, region }) => ({ id: mistake, label, region })),
     measure: measure({ ...entry, set: base?.set ?? entry.set }, bodyweight.has(id)),
     level: review.level ?? LEVEL_FIXES[id] ?? mine?.level.value ?? (LEVELS.includes(matched) ? matched : guessLevel(entry)),
-    level_source: review.level ? 'trainer' : LEVEL_FIXES[id] ? 'fixed' : mine ? 'urbanfitt' : LEVELS.includes(matched) ? 'movekit' : 'guess',
+    level_source: review.level
+      ? 'trainer'
+      : LEVEL_FIXES[id]
+      ? 'fixed'
+      : mine
+      ? 'urbanfitt'
+      : LEVELS.includes(matched)
+      ? 'movekit'
+      : 'guess',
     avoid_if: review.avoid_if ?? BODY_PARTS.filter(part => avoid.includes(part)),
     avoid_if_status: review.avoid_if ? 'reviewed' : 'needs trainer review',
+    what: descriptions[id]?.what ?? '',
+    how: descriptions[id]?.how ?? [],
     ...(unsure.has(id) ? { machine_match: 'needs check' } : {}),
   });
 }

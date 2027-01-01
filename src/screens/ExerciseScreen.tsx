@@ -58,6 +58,16 @@ export function ExerciseScreen() {
         </View>
         <Dose exercise={exercise} />
         <Txt>{exercise.reason}</Txt>
+        {Boolean(exercise.how?.length) && (
+          <View style={styles.block}>
+            <Txt variant="overline" color="textSecondary" upper>
+              How to do it
+            </Txt>
+            {exercise.how?.map((step, i) => (
+              <Txt key={step}>{`${i + 1}. ${step}`}</Txt>
+            ))}
+          </View>
+        )}
         <View style={styles.block}>
           <Txt variant="overline" color="textSecondary" upper>
             {ready ? 'Muscles: tap one to see it' : 'Muscles'}

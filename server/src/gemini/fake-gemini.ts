@@ -1,9 +1,7 @@
 import { createHash } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import type { Station } from '../exercises.js';
-import { simplePlan } from '../workout/simple-plan.js';
-import type { Answers, PlanCandidate } from '../workout/types.js';
-import type { Decision, Gemini, SecondLook } from './gemini.js';
+import { GeminiError, type Decision, type Gemini, type SecondLook } from './gemini.js';
 
 /** Made-up results for demo mode. The same photo always gives the same result. */
 const SURE = [
@@ -42,16 +40,8 @@ export class FakeGemini implements Gemini {
     return { machine: 'not_sure', guesses: UNSURE };
   }
 
-  async plan(candidates: PlanCandidate[], answers: Answers): Promise<unknown> {
-    await wait(this.delay * 1.5);
-    return {
-      exercises: simplePlan(candidates, answers).map(item => ({
-        id: item.id,
-        sets: item.sets,
-        amount: item.amount,
-        rest_seconds: item.restSeconds,
-        reason: item.reason,
-      })),
-    };
+  /** Demo mode cannot read. The app says so. */
+  readNote(): Promise<unknown> {
+    return Promise.reject(new GeminiError('unreadable'));
   }
 }

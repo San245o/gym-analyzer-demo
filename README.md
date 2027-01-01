@@ -74,11 +74,13 @@ yarn typecheck; yarn lint; yarn test; yarn data:check; yarn data:test; yarn --cw
 ```
 
 `yarn data:build` makes `data/exercises.json` again. Corrections by a trainer go into `data/source/reviewed.json`.
+What an exercise trains and how to do it is in `data/source/descriptions.json`.
 
 ## Privacy
 
 The app sends smaller copies of the photos. The server makes a clean JPEG without location data, passes it to Gemini, and
-stores and logs nothing. For the workout, Gemini gets only the exercise list and the answers it needs.
+stores and logs nothing. Our own rules make the workout, without Gemini. Only the
+text a person writes under "Anything else?" goes to Gemini, with the names of the machines. It is not stored or logged either.
 
 ## Credits
 

@@ -6,6 +6,7 @@ import { BadPhoto, MAX_BYTES } from '../detection/photo.js';
 import type { Station } from '../exercises.js';
 import { GeminiError, type Gemini } from '../gemini/gemini.js';
 import { FOCUS, GOALS, INJURIES, MINUTES } from '../workout/types.js';
+import { NOTE_LENGTH } from '../workout/note.js';
 import { WorkoutService } from '../workout/workout.service.js';
 import { AccessGuard } from './access.guard.js';
 import { Fail } from './fail.js';
@@ -78,10 +79,11 @@ export class ApiController {
   @HttpCode(200)
   workout(@Body() body: unknown, @Headers('x-demo') demo?: string) {
     const { machines, answers: given, stations } = this.read(body);
-    return this.workouts.create(machines, given, this.gemini(demo), stations);
+    const { note, ...rest } = given;
+    return this.workouts.create(machines, rest, note, demo === '1' ? this.geminis.fake : this.geminis.real, stations);
   }
 
-  /** Answers at once, so the app can load 3D files while the workout is being made. */
+  /** Answers at once, so the app can load 3D files while Gemini reads the note. */
   @Post('first-guess')
   @HttpCode(200)
   firstGuess(@Body() body: unknown) {
@@ -127,4 +129,6 @@ const answers = z.object({
   focus: z.array(z.enum(FOCUS)),
   minutes: z.number().refine(n => (MINUTES as readonly number[]).includes(n)),
   injuries: z.array(z.enum(INJURIES)),
+  /** Free text. Never log it. */
+  note: z.string().trim().max(NOTE_LENGTH).optional(),
 });

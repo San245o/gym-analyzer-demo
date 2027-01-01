@@ -31,7 +31,7 @@ const stub = (first: Decision | Error, second: SecondLook | Error = new Error('n
       return give(second);
     },
     stations: () => Promise.resolve({ chest_press: 0.97, lat_pulldown: 0.4, leg_curl: 0.39 }),
-    plan: () => Promise.reject(new Error('not expected')),
+    readNote: () => Promise.reject(new Error('not expected')),
   };
   return { gemini, calls };
 };
@@ -234,6 +234,16 @@ describe('requests to Gemini', () => {
     expect(Object.keys(body.questions)).toEqual(['chest_press', 'chest_fly']);
     expect(body.questions.chest_press).toMatchObject({ type: 'noul', criteria: { true_description: stations[0]!.seen } });
     await expect(gemini.stations(photo, stations)).rejects.toThrow('unreadable');
+  });
+
+  it('sends the note and the machines, and allows only fixed words back', async () => {
+    const text = JSON.stringify({ pain: ['knee'] });
+    const { gemini, sent } = client([200, { steps: [{ type: 'model_output', content: [{ type: 'text', text }] }] }]);
+    expect(await gemini.readNote('knee "hurts"', { bench: 'Bench' })).toEqual({ pain: ['knee'] });
+    const body = JSON.parse(sent[0]!.init.body as string);
+    expect(body).toMatchObject({ model: 'gemini-3.5-flash-lite', store: false });
+    expect(body.input[0].text).toContain('Note: "knee \\"hurts\\""');
+    expect(body.response_format.schema.properties.machines_wanted.items.enum).toEqual(['bench']);
   });
 
   it.each([429, 500, 503])('tries once more after %i', async status => {

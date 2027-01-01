@@ -16,6 +16,10 @@ export interface Exercise {
   level: Level;
   /** Body parts it may hurt. Missing means nobody has looked at it yet. */
   avoid_if?: string[] | null;
+  /** One sentence on what it trains. */
+  what: string;
+  /** How to do it, in two or three steps. */
+  how: string[];
 }
 
 export const readExercises = () => JSON.parse(readFileSync(join(root, 'data', 'exercises.json'), 'utf8')) as Exercise[];

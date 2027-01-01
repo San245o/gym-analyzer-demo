@@ -24,6 +24,8 @@ export interface Answers {
   minutes: number | null;
   injuries: string[];
   body: 'male' | 'female';
+  /** More instructions in the person's own words. */
+  note: string;
 }
 
 interface Debug {
@@ -62,7 +64,7 @@ export const useSession = create<Session>()(set => ({
   results: {},
   extra: [],
   stations: null,
-  answers: { level: null, goal: null, focus: [], minutes: null, injuries: [], body: 'male' },
+  answers: { level: null, goal: null, focus: [], minutes: null, injuries: [], body: 'male', note: '' },
   debug: {},
   addPhotos: photos => set(s => ({ photos: [...s.photos, ...photos].slice(0, MAX_PHOTOS) })),
   removePhotos: ids =>

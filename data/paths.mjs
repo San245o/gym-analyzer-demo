@@ -29,6 +29,7 @@ export const files = {
   stations: join(root, 'data', 'source', 'multi-gym.json'),
   bodyweight: join(root, 'data', 'source', 'bodyweight.json'),
   reviewed: join(root, 'data', 'source', 'reviewed.json'),
+  descriptions: join(root, 'data', 'source', 'descriptions.json'),
   levels: join(root, 'data', 'source', 'movekit-levels.json'),
   out: join(root, 'data', 'exercises.json'),
 };

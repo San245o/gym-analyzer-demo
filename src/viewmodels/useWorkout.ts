@@ -11,12 +11,17 @@ export function useWorkout() {
   const { photos, results, extra, stations, answers, measure } = useSession();
   const demo = useSettings(s => s.demo);
   const server = useSettings(s => s.server);
-  const { body, ...rest } = answers;
+  const { body, note, ...rest } = answers;
   const order = useMemo<Order>(
     () => {
       const list = settledMachines(machineRows(photos, results, extra)).sort();
       const ticked = list.includes(MULTI_GYM) && stations?.ticked;
-      return { machines: list, answers: rest, ...(ticked && { stations: [...ticked].sort() }) };
+      const text = note.trim();
+      return {
+        machines: list,
+        answers: { ...rest, ...(text && { note: text }) },
+        ...(ticked && { stations: [...ticked].sort() }),
+      };
     },
     // `rest` is a new object each time, `answers` is not.
     // eslint-disable-next-line react-hooks/exhaustive-deps
