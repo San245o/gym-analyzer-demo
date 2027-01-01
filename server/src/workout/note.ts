@@ -101,9 +101,13 @@ export function worriesIn(text: string): Note {
   };
 }
 
+/** "No legs today" means no deadlifts and hip thrusts either, unless the person wants the glutes. */
+const leftOut = ({ leave_out, train_more }: Note): Focus[] =>
+  leave_out.includes('legs') && !train_more.includes('glutes') ? [...new Set<Focus>([...leave_out, 'glutes'])] : leave_out;
+
 /** The answers as they are with the note. */
 export function withNote(answers: Answers, note: Note): Answers {
-  const leaveOut = note.leave_out;
+  const leaveOut = leftOut(note);
   const more = note.train_more.filter(part => !leaveOut.includes(part));
   const focus = answers.focus.filter(part => !leaveOut.includes(part));
   return {
@@ -126,7 +130,7 @@ export function isUnwanted(exercise: Exercise, note: Note) {
   return (
     (note.cardio === 'not_wanted' && cardio) ||
     note.moves_not_wanted.some(move => MOVES[move].test(exercise.name)) ||
-    (!cardio && note.leave_out.some(part => MUSCLES[part].includes(exercise.muscles[0]!.name)))
+    (!cardio && leftOut(note).some(part => MUSCLES[part].includes(exercise.muscles[0]!.name)))
   );
 }
 

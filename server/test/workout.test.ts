@@ -291,6 +291,13 @@ describe('more instructions', () => {
     });
   });
 
+  it('takes no legs as no lower body, unless the glutes are wanted', async () => {
+    const main = async (found: object) => exercises(await make(found, { focus: ['legs'] })).map(e => e.muscles[0]!.name);
+    for (const muscle of ['Quads', 'Hamstrings', 'Glutes', 'Calves'])
+      expect(await main({ leave_out: ['legs'] })).not.toContain(muscle);
+    expect(await main({ leave_out: ['legs'], train_more: ['glutes'] })).toContain('Glutes');
+  });
+
   it('puts in what the person asks for, also next to another focus', async () => {
     const found = { moves_wanted: ['rows', 'planks', 'push_ups'], cardio: 'wanted', machines_wanted: ['leg_press_machine'] };
     for (const focus of [[], ['chest']] as Answers['focus'][]) {

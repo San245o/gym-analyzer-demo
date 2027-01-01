@@ -10,9 +10,12 @@ For each exercise:
 - Add it to `data/catalog.json` and `urbanfitt-exercises.json`, with muscles, level and `careful_with`. The levels below are suggestions, so keep the status "needs trainer review".
 - "2 second hold" and "slow lowering" must be visible in the timing of the clip.
 
-## To repair (1)
+## To repair (4)
 
 - `stability-ball-plank`: the feet hang about 20 cm above the floor, in both bodies. Turn the body down so the toes touch the floor while the forearms stay on the ball. It is left out of the app until then: add its row to `data/source/machine-to-3d-exercises.csv` again.
+
+- `sissy-squat`, `assisted-sissy-squat`: the clips show no sissy squat bench, but the app suggests them for that bench. Add the bench with its foot pads. The texts in the app already describe the bench.
+- `hack-squat-calf-raise`: the knees stay clearly bent. They should be almost straight.
 
 ## Missing for a common machine (1)
 
