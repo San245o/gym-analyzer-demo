@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { createApp } from './app.js';
 import { readAlso, readExercises, readQuestions, readStations } from './exercises.js';
 import { FakeGemini } from './gemini/fake-gemini.js';
-import { RealGemini } from './gemini/real-gemini.js';
+import { keyWorks, RealGemini } from './gemini/real-gemini.js';
 import { newAccessCode } from './http/access.guard.js';
 import { playerFolder, threeDFolder } from './paths.js';
 
@@ -26,6 +26,9 @@ const also = readAlso();
 const threeD = threeDFolder();
 const player = existsSync(join(playerFolder, 'index.html')) ? playerFolder : null;
 
+const withKey = (given: string) => new RealGemini({ key: given, questions, labels, also, log: line => console.log(`  ${line}`) });
+const keyPage = process.env.KEY_PAGE === '1';
+
 const app = await createApp({
   code,
   labels,
@@ -34,9 +37,10 @@ const app = await createApp({
   stations: readStations(),
   also,
   geminis: {
-    real: key ? new RealGemini({ key, questions, labels, also, log: line => console.log(`  ${line}`) }) : null,
+    real: key ? withKey(key) : null,
     fake: new FakeGemini(),
   },
+  ...(keyPage ? { keyPage: { check: keyWorks, use: withKey } } : {}),
   player,
   threeD,
 });
@@ -48,7 +52,7 @@ console.log(`
 
   Server address   http://${first}:${port}${others.length ? `   (or ${others.join(', ')})` : ''}
   Access code      ${code}
-  Gemini           ${key ? 'key found' : 'no key: only demo mode works'}
+  Gemini           ${key ? 'key found' : 'no key: only demo mode works'}${keyPage ? '\n  Key page         on, at /key of the https address' : ''}
   3D files         ${threeD ? 'found' : 'NOT FOUND: text only (see README)'}
   3D page          ${player ? 'ready' : 'NOT BUILT: run  yarn player:build'}
 

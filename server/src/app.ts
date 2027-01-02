@@ -8,11 +8,14 @@ import type { Also, Exercise, Station } from './exercises.js';
 import { ACCESS_CODE } from './http/access.guard.js';
 import { ApiController, GEMINIS, LABELS, NAMES, STATIONS, type Geminis } from './http/api.controller.js';
 import { FailFilter } from './http/fail.js';
+import { KEY_SETUP, KeyController, type KeySetup } from './http/key.controller.js';
 import { WorkoutService } from './workout/workout.service.js';
 
 export interface Setup {
   code: string;
   geminis: Geminis;
+  /** Turns on the page to type the Gemini key from a phone. */
+  keyPage?: KeySetup;
   labels: string[];
   /** Label and name of each machine, for the app. */
   names: Record<string, string>;
@@ -33,10 +36,11 @@ export async function createApp(setup: Setup) {
   const app = await NestFactory.create<NestExpressApplication>(
     {
       module: AppModule,
-      controllers: [ApiController],
+      controllers: setup.keyPage ? [ApiController, KeyController] : [ApiController],
       providers: [
         { provide: ACCESS_CODE, useValue: setup.code },
         { provide: GEMINIS, useValue: setup.geminis },
+        { provide: KEY_SETUP, useValue: setup.keyPage ?? null },
         { provide: LABELS, useValue: setup.labels },
         { provide: NAMES, useValue: setup.names },
         { provide: STATIONS, useValue: setup.stations },

@@ -38,6 +38,9 @@ $env:GEMINI_API_KEY = Read-Host "Gemini key"
 yarn server
 ```
 
+To type the key from a phone instead, start with `$env:KEY_PAGE = "1"` and open `/key` on the https address of a tunnel.
+It needs the access code, and the key stays in memory until the server stops.
+
 It prints an address and an access code. Type both into Settings in the app and tap "Test connection".
 The code is new at every start. If Windows asks about network access, allow private networks only.
 Demo mode (Settings) gives made-up results and needs no key. Switch it off to use Gemini.

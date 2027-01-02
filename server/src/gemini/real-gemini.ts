@@ -207,4 +207,15 @@ export class RealGemini implements Gemini {
   }
 }
 
+/** A free request that only tells whether Google accepts the key. */
+export async function keyWorks(key: string, send: typeof fetch = fetch) {
+  const response = await send(`${BASE}/models?pageSize=1`, {
+    headers: { 'x-goog-api-key': key },
+    signal: AbortSignal.timeout(10_000),
+  });
+  await response.body?.cancel();
+  if (response.status === 429 || response.status >= 500) throw new GeminiError(response.status);
+  return response.ok;
+}
+
 const photo = (jpeg: Buffer) => ({ type: 'image', data: jpeg.toString('base64'), mime_type: 'image/jpeg' });
